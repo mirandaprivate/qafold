@@ -1,0 +1,18 @@
+{
+  "spinfold/Cargo.lock": "a958bb9ac0e908507f2365fd9527054c88a282891ceffd4cc9b3e6b2826da04d",
+  "spinfold/Cargo.toml": "2a9a23a376d49ebea096437947bf2d82a557b62c1d166dbb071a6347263d447a",
+  "spinfold/README.md": "d802c3ae2860b5dc8c8da7c99bd906a9bea7d56e4f4b4993be9e8f8bf4e5c06f",
+  "spinfold/bench.py": "6816a1e59e1422a9ff0f182bac1558e7a6ad3850842a0450ec91b6c0a46fe008",
+  "spinfold/bench.rs": "f9c86bd231c49a24fa94344a88686135b0381ba288e8f6c584c26dc3fb28820d",
+  "spinfold/src/build.sh": "471bf53a9b57ca241ec5d722058a485f51430e82c433bbf15cd5aa7c9dcffc5f",
+  "spinfold/src/check_generator.cpp": "6d1c1caa470e6f4250ff3eaafa16192fb212f187dac5622b24e85394d7fddeff",
+  "spinfold/src/common.hpp": "9eaa1829017dac6a6b030d3b8e896d8930206295f9b34ffc8439f9094cee0181",
+  "spinfold/src/lanes.hpp": "4b7909c7d0918664c952089726963107d4b49fc0795980589d506edc73cab8ee",
+  "spinfold/src/matrix.hpp": "2cfc85502659fedaa7d6d1b75fecf84d4498271234da8cfcac85a6fb7890650a",
+  "spinfold/src/reduction.hpp": "a4fc22e3d39ddde2681ad154115de7bf8e79b2ddae114deb52afc580069d94eb",
+  "spinfold/src/route.hpp": "bea835ffb1615fd1f317b297298134d2819c7366fc8e0833614ac139e1fa513b",
+  "spinfold/src/spinfold.cpp": "6950edfd1ad41f6c03d0ed41c375aeb28bd28e108151e809f8abba6364aae06c",
+  "spinfold/src/structure.hpp": "44c9fc3e0d89d24866eb7e3a3ab033d7ca5cdccde310f7fd5f991fad37bc2802",
+  "spinfold/src/tables.hpp": "4b19631f429cd459299c57a814bab29681b377dd8d3c3156ce8a4efdf5d42e3b",
+  "spinfold/tests/compare_commit.cpp": "b4cff970c684d01bed10335d7bf65119c58737df8fc696fea0cb6f71797bcf58"
+}

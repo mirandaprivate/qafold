@@ -1,0 +1,53 @@
+available_kib=384786004 required_gib=0
+command= /work/baselines/on-cores env FACS_CODE=brakedown FACS_LOG_SIZE=30 SECURITY_BITS=95 FACS_VERIFY_RUNS=7 FACS_VERIFY_WARMUPS=1 FACS_VERIFY_THREAD_COUNTS=32 FACS_INPUT=sequential FACS_PROFILE=0 FACS_MAX_MEMORY_GIB=340 FACS_SAMPLING_PROFILE=joint20 FACS_BATCH_SLACK_DIVISOR=20 FACS_DRY_RUN=0 /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_facs-74af7b19fa11b0e9
+scheme,backend,log_n,sampling_security_bits,setup_s,commit_s,prove_s,verify_reduction_s,exact_decide_s,reduction_bytes,decider_message_bytes,accepted
+FACS_BRAKEDOWN_DEGREES,Some((9, 10))
+FACS_PROTOCOL_VERSION,brakedown,protocol_version=FACS-PC-v3-matrix-decide
+FACS_VERIFY_CONFIG,brakedown,runs=7,warmups=1,thread_counts=32,primary_threads=32,primary_statistic=upper_median,decider_runs=1,decider_threads=32,profile_enabled=false
+FACS_PARAMETERS,brakedown,base_message=32768,base_codeword=65536,epsilon=0.0005045572916666667,epsilon_b=0.0001953125,source_queries=141463,batch_queries=731041,batch_slack_divisor=20,sampling_profile=joint20,base_relative_distance=0.0625,tensor_relative_distance=0.00390625,sampling_internal_bits=103
+FACS_PREFLIGHT,brakedown,log_n=30,generator_gib=32.000,resident_gib=192.000,encoding_scratch_gib=96.000,queries_gib=6.342,estimated_peak_gib=309.059,available_gib=340.000
+FACS_PHASE,brakedown,setup,199.178748
+FACS_INPUT,pattern=sequential
+FACS_PHASE,brakedown,input,7.704873
+FACS_PHASE,brakedown,commit,80.843539
+FACS_PHASE,brakedown,prove,838.400077
+FACS_PROVER_TIMING,brakedown,commit_s=80.843539176,accumulation_prove_s=838.400076421,terminal_witness_handoff_s=0.000000681,total_prove_s=838.400077102,accumulation_commit_prove_s=919.243615597,total_commit_prove_s=919.243616278,terminal_handoff_kind=owned_message_transfer,terminal_serialization_timed=false
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=0,seconds=1.896634
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=1,seconds=1.830648
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=2,seconds=1.842209
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=3,seconds=1.839228
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=4,seconds=1.824231
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=5,seconds=1.827318
+FACS_VERIFY_SAMPLE,brakedown,threads=32,run=6,seconds=1.834000
+FACS_VERIFY_STATS,brakedown,threads=32,runs=7,warmups=1,median_s=1.834000,mean_s=1.842039,min_s=1.824231,max_s=1.896634,primary=true
+FACS_MATRIX_ACCUMULATION,brakedown,matrix_claim_count=2,matrix_check_location=decide,online_matrix_batch_paths=0
+FACS_PHASE,brakedown,verify_reduction,1.834000
+FACS_PHASE,brakedown,final_decide,84.940303
+FACS_DECIDER_TIMING,brakedown,message_check_s=84.929365049,matrix_check_s=0.010937173,total_decide_s=84.940303335,matrix_check_kind=exact_component_matrix_mle,terminal_matrix_witness_bytes=0
+FACS_VERIFICATION,brakedown,accumulation_verify_s=1.834000,final_decide_s=84.940303,complete_check_s=86.774303,accepted=true
+FACS_PROOF_SIZE_BREAKDOWN,brakedown,field_element_bytes=16,field_message_vectors=96,field_message_elements=290,field_message_bytes=4640,root_count=5,root_bytes=160,query_records=4527709,query_value_elements=144886688,query_value_bytes=2318187008,sibling_hashes=122248143,sibling_hash_bytes=3911940576,serialization_overhead_bytes=72444136,reduction_bytes=6302576520,terminal_witness_bytes=17179869192,full_bytes=23482445712,primary_proof_bytes=6302576520,primary_excludes_terminal_witness=true
+FACS_CSV,brakedown,30,95,199.178748,80.843539,838.400077,1.834000,84.940303,6302576520,17179869192,true
+FACS_PEAK_RSS,brakedown,VmHWM:	310139156 kB
+	Command being timed: "/work/baselines/on-cores env FACS_CODE=brakedown FACS_LOG_SIZE=30 SECURITY_BITS=95 FACS_VERIFY_RUNS=7 FACS_VERIFY_WARMUPS=1 FACS_VERIFY_THREAD_COUNTS=32 FACS_INPUT=sequential FACS_PROFILE=0 FACS_MAX_MEMORY_GIB=340 FACS_SAMPLING_PROFILE=joint20 FACS_BATCH_SLACK_DIVISOR=20 FACS_DRY_RUN=0 /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_facs-74af7b19fa11b0e9"
+	User time (seconds): 17856.57
+	System time (seconds): 769.71
+	Percent of CPU this job got: 1509%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 20:34.07
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 310139156
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 417104947
+	Voluntary context switches: 1234225
+	Involuntary context switches: 42572
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 64
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

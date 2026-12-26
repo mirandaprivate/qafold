@@ -1,0 +1,31 @@
+CASTOR16,1073741824,17179869184
+
+Castor | m=30 N=1073741824 rows=32 cols=33554432 c=2 L=67108864 | threads=32 seed=20261119
+  field bits  witness=128 multiplier=128 challenge=128
+  outer  mode=Endpoint delta=0.41142 (auto) d=27610083 e=15623736 L_out=9705292 outer_queries=262 row_tags=35 cap_log=0
+  RS-BEEP  stages=6 blowup=2^3 interleave=2^3 prelocks=2 step_tags=5 inner_queries=67 final_len=128 cap_log=0
+  security (pure RBR)  setup=100.00b  rbr=100.18b  rbr_cons=100.18b  [switch=100.18b (tag=218.35b proj=101.00b samp=100.18b) inner=100.50b]
+  setup_ms=2082.191
+sample=1 commit_ms=4482.022 open_ms=2929.884 verify_ms=1.186 input_MElem_s=239.566 input_MB_s=3833.062 proof_bytes=534800
+  Commit ms  encode_merkle=3570.999 outer_tags=911.013
+  Eval ms  row_eval=166.789 row_comb=317.429 spec_commit=1509.185 prelocks=10.692 main_open=0.188 selectors=88.265 cubic=154.472 rs_beep=665.095
+  Verify ms  main_auth=0.154 selector_lookup=0.018 rs_beep=0.865
+  Outer commitment root             32 B      0.031 KiB
+  Outer row tags (B_0)           17920 B     17.500 KiB
+  Row evaluations                  512 B      0.500 KiB
+  Spectrum commitment               32 B      0.031 KiB
+  Inner pre-locks                   32 B      0.031 KiB
+  Opened main columns           134144 B    131.000 KiB
+  Main Merkle multiproof        141728 B    138.406 KiB
+  Cubic sumcheck                  1200 B      1.172 KiB
+  Endpoint claims                   32 B      0.031 KiB
+  RS-BEEP opening               239168 B    233.562 KiB
+  Proof total                   534800 B    522.266 KiB
+sample=2 commit_ms=4479.548 open_ms=2911.208 verify_ms=1.188 input_MElem_s=239.699 input_MB_s=3835.179 proof_bytes=534800
+  Commit ms  encode_merkle=3567.777 outer_tags=911.761
+  Eval ms  row_eval=166.034 row_comb=327.860 spec_commit=1464.894 prelocks=10.603 main_open=0.180 selectors=88.311 cubic=181.416 rs_beep=653.948
+  Verify ms  main_auth=0.150 selector_lookup=0.017 rs_beep=0.875
+sample=3 commit_ms=4492.017 open_ms=3010.627 verify_ms=1.179 input_MElem_s=239.033 input_MB_s=3824.533 proof_bytes=534800
+  Commit ms  encode_merkle=3583.209 outer_tags=908.797
+  Eval ms  row_eval=168.593 row_comb=324.776 spec_commit=1524.113 prelocks=11.155 main_open=0.184 selectors=97.979 cubic=183.649 rs_beep=683.729
+  Verify ms  main_auth=0.161 selector_lookup=0.017 rs_beep=0.865

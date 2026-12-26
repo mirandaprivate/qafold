@@ -1,0 +1,10 @@
+  detected RAM: 377 GB
+=== Quick benchmarks (single run, 2^32 message elements, hasher=blake3) ===
+
+
+[1b] Bolt32 (32-bit coeffs, degree 16, e2e)
+  [bolt32 d=16] allocating m=2^25 n=2^7 c=16 d=128...
+[e2e_bolt32 d=16 m=2^25 n=2^7 row_nnz=128.0 col_nnz=16.0] expander: 8.52s  rs: 4.55s  merkle: 1.35s  e2e: 14.42s
+BOLT16,bolt32,17179869184,16,32,8.520686869,4.547273693,1.347908375,14.415868937
+
+=== Done ===

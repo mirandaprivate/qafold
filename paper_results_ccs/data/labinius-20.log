@@ -1,0 +1,71 @@
+=== size sizem ===
+=== short challenge: weight 28, canonical bound 12, 1000 samples ===
+  acceptance rate: 0.6562 (1 in 1.52)
+
+labinius, core 3, one thread, moduli 3889, 2917, 4861
+
+=== recursion off ===
+witness: 2^20 F162 = 262144 ring elements of R_648, 256 columns of 4096 F162
+folded witness: 1024 ring elements of R_648, 256 F162 of row evaluation
+  public parameters                7.08 ms
+
+PROVER
+  commit                         125.46 ms
+  row_evaluate                     3.79 ms
+  fold                            40.62 ms
+  pack commitment, row             3.63 ms
+  encode folded witness            4.00 ms
+  total                          177.51 ms
+  total except encode            173.50 ms
+
+STATEMENT
+  derive_evaluation_point          1.05 ms
+  mle_evaluate                     3.57 ms
+  total                            4.62 ms
+
+VERIFIER
+  derive_folding_challenges        0.52 ms
+  decode                           1.50 ms
+  fold_commitment                  0.30 ms
+  fold_row_evaluation              0.01 ms
+  verify_evaluation                0.01 ms
+  verify_folded_opening            1.76 ms
+  total                            4.10 ms
+  total except decode              2.60 ms
+
+wire: commitment 749.2 KB, row evaluation 5.1 KB, folded witness 646.0 KB, TOTAL 1400.3 KB
+verification: accepted
+
+=== plain-bd ===
+witness: 2^20 F162 = 262144 ring elements of R_648, 256 columns of 4096 F162
+dropped bits 9, residual cap 405872861184 over the expectation 1.015e11
+  public parameters                5.96 ms
+
+PROVER
+  commit (with the digits)       173.36 ms
+  row_evaluate                     3.62 ms
+  fold                            37.87 ms
+  pack commitment, row             3.12 ms
+  encode folded witness            4.08 ms
+  total                          222.05 ms
+  total except encode            217.97 ms
+
+STATEMENT
+  derive_evaluation_point          1.38 ms
+  mle_evaluate                     3.74 ms
+  total                            5.12 ms
+
+VERIFIER
+  derive_folding_challenges        0.68 ms
+  decode                           3.92 ms
+  fold_row_evaluation              0.01 ms
+  verify_evaluation                0.01 ms
+  verify_folded_opening            4.48 ms
+  total                            9.10 ms
+  total except decode              5.18 ms
+
+wire: commitment 587.2 KB, row evaluation 5.1 KB, folded witness 653.0 KB, TOTAL 1245.3 KB
+verification: accepted
+tampered fold: rejected (the opening was rejected)
+
+peak resident set: 400 MB

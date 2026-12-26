@@ -1,0 +1,48 @@
+RAYON_NUM_THREADS=32
+Measurement scope: Zeromorph-FRI native Commit and Open with serialized transcript verification.
+Cpus_allowed_list:	0-15,24-39
+Mems_allowed_list:	0-1
+5e8de790f000 interleave:0-1 file=/usr/bin/head mapped=2 active=0 N0=2 kernelpagesize_kB=4
+5e8de7911000 interleave:0-1 file=/usr/bin/head mapped=6 active=0 N0=6 kernelpagesize_kB=4
+Virtual memory limit (KiB): 230686720
+RAYON_NUM_THREADS: 32
+Running Zeromorph-FRI experiment sweep from 2^22 to 2^22 step 2
+bench_sweep pcs=zeromorph_fri log_min_size=22 log_max_size=22 log_step=2
+
+*************************************************************************
+========Running Zeromorph-FRI Experiment for witness size 2^22===
+*************************************************************************
+
+*************************************************************************
+========Zeromorph-FRI Experiment Results=================================
+PCS: zeromorph_fri
+Witness size: 2^22
+Total commit time: 2.808190 s
+Total open time: 14.451979 s
+Total proof size: 1663920 B (1624.921875 KB)
+Total verifier time: 0.004656 s
+========End Zeromorph-FRI Experiment Results=============================
+*************************************************************************
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL /work/baselines/legacy-target/plonkish/release/deps/zeromorph_fri_experiment-85bb6dad6f571fbe --k 22"
+	User time (seconds): 204.38
+	System time (seconds): 19.79
+	Percent of CPU this job got: 481%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:46.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18384544
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 9772249
+	Voluntary context switches: 13040
+	Involuntary context switches: 8184
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

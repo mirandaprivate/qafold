@@ -1,0 +1,4 @@
+tensor_params log_m=37 row_log=19 column_log=18 rate=1/4 bits=100 workers=32 opening=159421440
+tensor_committed c_s=96.936830116 cm_bytes=8192
+tensor_evaluated claim_prepare_s=9.746794174
+TENSOR16,17179869184,32,96.936830116,179.383598665,4275.297779000,8192,159421440,148,9.746794174,true,true

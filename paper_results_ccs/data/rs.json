@@ -1,0 +1,41 @@
+{
+  "ReedWeave": {
+    "build": [
+      "cargo",
+      "+1.95.0",
+      "build",
+      "--release",
+      "--locked",
+      "--offline",
+      "-p",
+      "reedweave-ub-bench",
+      "-p",
+      "reedweave-jb-bench"
+    ],
+    "compiler": "rustc 1.95.0 (59807616e 2026-04-14)\nbinary: rustc\ncommit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860\ncommit-date: 2026-04-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.95.0\nLLVM version: 22.1.2\n",
+    "executables": {
+      "reedweave-jb-bench": "af02979d36eb055f17bc027d56ca7374575649c64e6b7ec33e5c706c412c091b",
+      "reedweave-ub-bench": "2bd0a50f38e145cbcf26f0410405c4ab48625f033f8436e331ad903744fd2c45"
+    },
+    "flags": "-C target-cpu=native",
+    "lock_sha256": "cf7ce08afd36a3023e1d2eb0954db6313876e7f142ff352daada9176b37dcc38"
+  },
+  "sift": {
+    "build": [
+      "cargo",
+      "+1.95.0",
+      "build",
+      "--release",
+      "--locked",
+      "--offline",
+      "--bin",
+      "main"
+    ],
+    "compiler": "rustc 1.95.0 (59807616e 2026-04-14)\nbinary: rustc\ncommit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860\ncommit-date: 2026-04-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.95.0\nLLVM version: 22.1.2\n",
+    "executables": {
+      "main": "df22ea13d8091d9ecdfa1f54aa41e6a2a5b74ae2e2f5278708baa30dfa3e9918"
+    },
+    "flags": "-C target-cpu=native",
+    "lock_sha256": "c95f88fdfb388cbee25e74a2ba6d920576ca900ce535dddda375163043b0ad72"
+  }
+}

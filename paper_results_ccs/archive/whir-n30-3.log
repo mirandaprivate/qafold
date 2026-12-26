@@ -1,0 +1,33 @@
+RAYON_NUM_THREADS=32
+Measurement scope: WHIR native Field192 Commit, Open and verification with 32 Rayon workers.
+Cpus_allowed_list:	0-15,24-39
+Mems_allowed_list:	0-1
+5e8de790f000 interleave:0-1 file=/usr/bin/head mapped=2 active=0 N0=2 kernelpagesize_kB=4
+5e8de7911000 interleave:0-1 file=/usr/bin/head mapped=6 active=0 N0=6 kernelpagesize_kB=4
+Virtual memory limit (KiB): 230686720
+WHIR diagnostics 2^30: prover_rayon_threads=32, verifier_threads=32, rounds=6, final_size=1, verifier_hashes=6313
+WHIR native 2^30: commit=117.429784 s, open=134.710566 s, proof=301016 B / 293.960938 KiB, verifier=2.810548 ms
+WHIR_CSV,$2^{30}$,1073741824,117.429784,134.710566,293.960938,2.810548,measured_end_to_end
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL /work/baselines/legacy-target/qafold/release/whir_experiment -d 30 --verifier-warmups 0 --verifier-samples 1 --verifier-batch-size 1 --verifier-threads 32"
+	User time (seconds): 3340.23
+	System time (seconds): 190.73
+	Percent of CPU this job got: 1180%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 4:59.10
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 141763052
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 73765812
+	Voluntary context switches: 358005
+	Involuntary context switches: 16954
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

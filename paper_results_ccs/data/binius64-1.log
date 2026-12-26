@@ -1,0 +1,25 @@
+Binius64 packed short-bitwidth commitment benchmark
+  values: 1073741824 (2^30)
+  bit width: 128
+  representation: 128 BinaryField1b bit-plane witness wires
+  packed instances: 16777216 (2^24)
+  committed wires: 128
+  raw witness bytes: 17179869184
+  prepared padding constraints: 1
+  Rayon threads: 32
+  setup time: 0.744559 s
+  witness generation: 42.563667 s
+  PCS commit: 36.070239 s
+  PCS opening/reduction: 30.262400 s
+  PCS opening core: 22.622566 s
+  PCS prover total: 66.332639 s
+  prover total: 108.896305 s
+  setup + prover total: 109.640864 s
+  proof size: 785200 B
+  verifier time (median): 2.873244 ms
+  verifier time (mean): 2.873244 ms
+  verifier time (p95): 2.873244 ms
+  verifier warmups: 0
+  verifier samples: 1
+  verification: passed
+BINIUS_SHORT_RESULT,log_elements=30,elements=1073741824,bits_per_element=128,raw_witness_b=17179869184,log_instances=24,instances=16777216,committed_wires=128,prepared_constraints=1,threads=32,setup_s=0.744558996,witness_s=42.563666511,pcs_prepare_trace_s=1.480609160,pcs_commit_trace_s=34.589629883,pcs_commit_s=36.070239043,pcs_opening_core_s=22.622566464,pcs_open_s=30.262399735,pcs_prover_total_s=66.332638778,prove_s=66.332638778,prover_total_s=108.896305289,total_s=109.640864285,proof_size_b=785200,verifier_ms=2.873244000,verifier_mean_ms=2.873244000,verifier_p95_ms=2.873244000,verifier_warmups=0,verifier_samples=1,verifier_stat=median,verified=true

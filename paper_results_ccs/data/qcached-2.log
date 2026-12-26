@@ -1,0 +1,21 @@
+Quasar benchmark: threads=32, sizes=2^30..2^30, step=1, rows=256, QA index=2, security_bits=100, BaseFold queries=249
+basefold_log_rate=1 precomputed=true
+claim_prepare_s=0.615060749
+monomial_claim=8daa81cf5cafacab2d69fbc2fb14d875
+actual_rayon_workers=32
+wire_root=14452d8989089fae10bf3bf73200eb4d9c1875744581d58253a678e9da806b50 wire_blake3=87c4317b18c50c03c1f99a611a72813562c4f79102fddf5cb4b9ec864e24b001 bytes=10418280
+
+Quasar experiment for 2^30
+matrix shape: 256 x 4194304
+QA encoded columns: 8388608
+QA relative distance: 0.405714994634
+QA column queries: 492
+BaseFold queries: 249
+setup time: 7.322394 s
+commit time: 16.641463 s
+open time: 15.709735 s
+commitment size: 40 bytes
+proof size: 10418280 bytes
+median verifier time: 0.165051 s
+peak memory: 50516.80 MiB
+QUASAR_CSV,$2^{30}$,1073741824,16.641463168,15.709735317,10174.101562,165.050556,measured_end_to_end,0.405714994634,492,256,4194304,8388608,249,7.322394,50516.80,mersenne127,32,100,2,0,1,1

@@ -1,0 +1,24 @@
+{
+  "blake3_crate_sha256": "0aa83c34e62843d924f905e0f5c866eb1dd6545fc4d719e803d9ba6030371fce",
+  "build_py_sha256": "cbfd7a6589930a0344737d7944c4f4037a68affb9fa55e59053ee9d6500448fe",
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0",
+  "compiler_flags": [
+    "g++",
+    "-std=c++20",
+    "-O3",
+    "-march=native",
+    "-fopenmp",
+    "-fno-strict-aliasing",
+    "-Wall",
+    "-Wextra"
+  ],
+  "driver_sha256": "d710bee8ab396e4f01863cf38e171c29199085438c9fcbbb806cd16423cc79ba",
+  "executable_sha256": "1cb3de76608818729351a443f44c3baa192a7f41ad5c66c75bcb22a05cfec5e6",
+  "libraries": {
+    "lib/libspin.a": "c884985adbc84114f03fc0e3f6747822a9ac7f6de6a5aa8e29172267b45d5dda",
+    "libblake3.a": "c6ac140ec6a5c288605abd47c3184c42c249464bc22cd77142f175b767c35f76"
+  },
+  "revision": "bac3385df939a3fc2842229c6993d1c80c24c6b9",
+  "runner_sha256": "86feb9fd47690a2c7338b7b0690e7a1c9be44c5aed56a4a2ccd871cdace4449b",
+  "upstream_sha256": "2c562c7b8a275499a5405a59ea1bd6a9c5dd03b98c07541fefd2589fae01c518"
+}

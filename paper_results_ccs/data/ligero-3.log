@@ -1,0 +1,18 @@
+Ligero-style QA benchmark: threads=32, sizes=2^30..2^30, step=1, verify_warmups=0, verify_samples=1, verify_batch_size=1
+claim_prepare_s=0.540840008
+monomial_claim=8daa81cf5cafacab2d69fbc2fb14d875
+actual_rayon_workers=32
+wire_root=ffc2e85a90efced058af893d04f8b66e7ff456e0908ffbff13bbb067e9860577 wire_blake3=0648054eab1af9b2430c22c15a7227370d686afea5346e778355ad847075c223 bytes=23941728
+
+Ligero-Style (QA Code) experiment for 2^30
+matrix shape: 524288 x 2048
+QA codeword rows: 1048576
+QA relative distance: 0.417478261594
+queries: 463
+setup time: 0.057925 s
+commit time: 22.409536 s
+open time: 0.338706 s
+proof size: 23941728 bytes
+median verifier time: 0.041828 s
+peak memory: 66001.71 MiB
+LIGERO_QA_CSV,$2^{30}$,1073741824,22.409536023,0.338705522,23380.593750,41.828142,measured_end_to_end,0.417478261594,463,524288,2048,1048576,0.057925,66001.71

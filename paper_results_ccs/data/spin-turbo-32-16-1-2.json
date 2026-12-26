@@ -1,0 +1,49 @@
+{
+  "tag": "spin-turbo-32-16-1-2",
+  "argv": [
+    "spin-build/spin-pcs",
+    "turbo",
+    "32",
+    "16",
+    "2",
+    "time"
+  ],
+  "env": {
+    "RAYON_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_DYNAMIC": "FALSE",
+    "LC_ALL": "C"
+  },
+  "started": "2026-12-26T11:07:36.299707+00:00",
+  "cpus": [
+    3
+  ],
+  "cores": [
+    [
+      0,
+      3
+    ]
+  ],
+  "cpu_observer": 16,
+  "max_mib_before": 292036,
+  "binary_sha256": "1cb3de76608818729351a443f44c3baa192a7f41ad5c66c75bcb22a05cfec5e6",
+  "hz": 100,
+  "limit_address_space_gib": 100.0,
+  "sample_interval_s": 0.025,
+  "exit": 0,
+  "ended": "2026-12-26T11:07:40.595506+00:00",
+  "wall_s": 4.276527466950938,
+  "user_s": 3.4033140000000017,
+  "system_s": 0.8708240000000003,
+  "interleaved": true,
+  "masks": [
+    [
+      3
+    ]
+  ],
+  "peak_tasks": 1,
+  "peak_active": 1,
+  "sampled_peak_kib": 1666580,
+  "log_sha256": "807b6b64d575d7c96691f1ec30ba02f9287a1da7983ea61a4ebf57df6bb5d905",
+  "cpu_sha256": "3dd211f4e5b9035638456f3d40f1876dc843b3a43ef0b03c65bd2d780df426e0"
+}

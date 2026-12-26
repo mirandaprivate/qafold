@@ -1,0 +1,460 @@
+RAYON_NUM_THREADS=32
+Measurement scope: Blaze64 prototype timings. The harness does not check verifier acceptance.
+Cpus_allowed_list:	0-15,24-39
+Mems_allowed_list:	0-1
+5e8de790f000 interleave:0-1 file=/usr/bin/head mapped=2 active=0 N0=2 kernelpagesize_kB=4
+5e8de7911000 interleave:0-1 file=/usr/bin/head mapped=6 active=0 N0=6 kernelpagesize_kB=4
+Virtual memory limit (KiB): 230686720
+RAYON_NUM_THREADS: 32
+Running Blaze experiment sweep from 2^22 to 2^22 step 2
+bench_sweep pcs=blaze log_min_size=22 log_max_size=22 log_step=2 log_rows=5
+
+*************************************************************************
+========Running Blaze Experiment for witness size 2^22===========
+*************************************************************************
+
+raa_fn Permutation::get_permutation 12.255971ms
+raa_fn Permutation::get_permutation 10.069745ms
+raa_fn Permutation::get_permutation 8.687391ms
+raa_fn Permutation::get_puncturing 25.578546ms
+raa_fn Permutation::create 56.885105ms
+raa_fn repetition_code 15.55284ms
+raa_fn repetition_code 15.509824ms
+raa_fn repetition_code 16.095031ms
+raa_fn repetition_code 18.281192ms
+raa_fn repetition_code 18.317894ms
+raa_fn repetition_code 18.331918ms
+raa_fn repetition_code 18.808247ms
+raa_fn repetition_code 19.335635ms
+raa_fn repetition_code 19.125942ms
+raa_fn repetition_code 19.140687ms
+raa_fn repetition_code 19.525296ms
+raa_fn repetition_code 20.123573ms
+raa_fn repetition_code 20.23801ms
+raa_fn repetition_code 20.126545ms
+raa_fn repetition_code 20.239378ms
+raa_fn repetition_code 20.302719ms
+raa_fn repetition_code 20.298399ms
+raa_fn repetition_code 20.403506ms
+raa_fn repetition_code 20.372589ms
+raa_fn repetition_code 20.412159ms
+raa_fn repetition_code 20.565337ms
+raa_fn repetition_code 20.505753ms
+raa_fn repetition_code 20.422961ms
+raa_fn repetition_code 17.223659ms
+raa_fn repetition_code 20.361779ms
+raa_fn repetition_code 17.253298ms
+raa_fn repetition_code 17.844092ms
+raa_fn repetition_code 19.03184ms
+raa_fn repetition_code 19.143665ms
+raa_fn repetition_code 18.888861ms
+raa_fn repetition_code 19.088662ms
+raa_fn repetition_code 19.322399ms
+raa_fn Permutation::repeat_interleave 31.087031ms
+raa_fn Permutation::repeat_interleave 31.710322ms
+raa_fn Permutation::repeat_interleave 32.473382ms
+raa_fn Permutation::repeat_interleave 35.608604ms
+raa_fn Permutation::repeat_interleave 36.745562ms
+raa_fn Permutation::repeat_interleave 37.129446ms
+raa_fn Permutation::repeat_interleave 38.169697ms
+raa_fn parallel_accumulator 5.361808ms
+raa_fn Permutation::repeat_interleave 41.429119ms
+raa_fn parallel_accumulator 10.838154ms
+raa_fn Permutation::repeat_interleave 42.0218ms
+raa_fn parallel_accumulator 12.082768ms
+raa_fn parallel_accumulator 11.155715ms
+raa_fn Permutation::repeat_interleave 40.402147ms
+raa_fn Permutation::repeat_interleave 44.086793ms
+raa_fn Permutation::repeat_interleave 44.66462ms
+raa_fn Permutation::repeat_interleave 41.123045ms
+raa_fn Permutation::repeat_interleave 45.206647ms
+raa_fn Permutation::repeat_interleave 45.808271ms
+raa_fn Permutation::repeat_interleave 45.923226ms
+raa_fn Permutation::repeat_interleave 45.95291ms
+raa_fn Permutation::repeat_interleave 45.876421ms
+raa_fn Permutation::repeat_interleave 46.463839ms
+raa_fn Permutation::repeat_interleave 42.541057ms
+raa_fn Permutation::repeat_interleave 46.371314ms
+raa_fn Permutation::repeat_interleave 46.674118ms
+raa_fn Permutation::repeat_interleave 46.940695ms
+raa_fn Permutation::repeat_interleave 47.071591ms
+raa_fn parallel_accumulator 5.975277ms
+raa_fn Permutation::repeat_interleave 47.63513ms
+raa_fn parallel_accumulator 11.089414ms
+raa_fn Permutation::repeat_interleave 47.904716ms
+raa_fn Permutation::repeat_interleave 44.165907ms
+raa_fn Permutation::repeat_interleave 44.134879ms
+raa_fn parallel_accumulator 11.430607ms
+raa_fn Permutation::repeat_interleave 48.452549ms
+raa_fn Permutation::repeat_interleave 44.507766ms
+raa_fn Permutation::interleave2 7.00134ms
+raa_fn parallel_accumulator 10.979586ms
+raa_fn Permutation::repeat_interleave 44.758921ms
+raa_fn Permutation::repeat_interleave 44.940289ms
+raa_fn Permutation::interleave2 8.825288ms
+raa_fn Permutation::interleave2 7.498933ms
+raa_fn Permutation::interleave2 7.548616ms
+raa_fn parallel_accumulator 6.72212ms
+raa_fn Permutation::interleave2 6.055593ms
+raa_fn Permutation::interleave2 5.865205ms
+raa_fn Permutation::interleave2 4.600492ms
+raa_fn Permutation::interleave2 5.222223ms
+raa_fn parallel_accumulator 11.866861ms
+raa_fn parallel_accumulator 4.164861ms
+raa_fn parallel_accumulator 6.085458ms
+raa_fn parallel_accumulator 6.507455ms
+raa_fn Permutation::interleave2 4.270926ms
+raa_fn parallel_accumulator 4.44169ms
+raa_fn parallel_accumulator 13.807342ms
+raa_fn parallel_accumulator 4.63689ms
+raa_fn Permutation::interleave3 4.372464ms
+raa_fn parallel_accumulator 4.94707ms
+raa_fn parallel_accumulator 4.906435ms
+raa_fn Permutation::interleave2 4.714628ms
+raa_fn Permutation::interleave2 4.171578ms
+raa_fn parallel_accumulator 16.059664ms
+raa_fn parallel_accumulator 15.223642ms
+raa_fn Permutation::interleave2 4.630242ms
+raa_fn parallel_accumulator 16.142807ms
+raa_fn parallel_accumulator 13.973665ms
+raa_fn parallel_accumulator 18.471554ms
+raa_fn parallel_accumulator 5.090577ms
+raa_fn encode_bits_ser_with_timings 5.124366ms
+raa_fn parallel_accumulator 6.607292ms
+raa_fn parallel_accumulator 18.039919ms
+raa_fn parallel_accumulator 18.48982ms
+raa_fn Permutation::interleave3 6.946524ms
+raa_fn Permutation::interleave3 6.608093ms
+raa_fn Permutation::interleave3 6.368099ms
+raa_fn Permutation::interleave3 6.420554ms
+raa_fn parallel_accumulator 18.719478ms
+raa_fn parallel_accumulator 6.58557ms
+raa_fn parallel_accumulator 18.222683ms
+raa_fn parallel_accumulator 20.294334ms
+raa_fn parallel_accumulator 20.267726ms
+raa_fn parallel_accumulator 15.097227ms
+raa_fn parallel_accumulator 19.719225ms
+raa_fn parallel_accumulator 19.527915ms
+raa_fn parallel_accumulator 7.629247ms
+raa_fn parallel_accumulator 20.892597ms
+raa_fn parallel_accumulator 20.631811ms
+raa_fn Permutation::interleave2 9.905777ms
+raa_fn parallel_accumulator 19.936418ms
+raa_fn parallel_accumulator 19.870345ms
+raa_fn parallel_accumulator 20.139796ms
+raa_fn parallel_accumulator 8.226261ms
+raa_fn parallel_accumulator 20.169019ms
+raa_fn parallel_accumulator 19.839149ms
+raa_fn Permutation::interleave3 9.023063ms
+raa_fn parallel_accumulator 8.05753ms
+raa_fn encode_bits_ser_with_timings 8.084291ms
+raa_fn parallel_accumulator 7.996517ms
+raa_fn encode_bits_ser_with_timings 8.014481ms
+raa_fn parallel_accumulator 8.645503ms
+raa_fn encode_bits_ser_with_timings 8.676711ms
+raa_fn parallel_accumulator 8.668599ms
+raa_fn encode_bits_ser_with_timings 8.718877ms
+raa_fn Permutation::interleave2 14.479111ms
+raa_fn parallel_accumulator 26.921958ms
+raa_fn Permutation::interleave2 14.947979ms
+raa_fn Permutation::interleave2 11.575648ms
+raa_fn Permutation::interleave2 15.010673ms
+raa_fn Permutation::interleave2 12.778609ms
+raa_fn Permutation::interleave3 15.02446ms
+raa_fn Permutation::interleave3 7.756253ms
+raa_fn Permutation::interleave3 10.191722ms
+raa_fn Permutation::interleave2 9.40705ms
+raa_fn Permutation::interleave2 12.452244ms
+raa_fn Permutation::interleave2 14.944975ms
+raa_fn Permutation::interleave2 4.108096ms
+raa_fn Permutation::interleave2 13.890506ms
+raa_fn Permutation::interleave2 11.24078ms
+raa_fn Permutation::interleave2 12.681041ms
+raa_fn Permutation::interleave2 11.681205ms
+raa_fn Permutation::interleave2 13.11839ms
+raa_fn Permutation::interleave2 15.775018ms
+raa_fn Permutation::interleave3 13.723134ms
+raa_fn Permutation::interleave2 10.728092ms
+raa_fn Permutation::interleave2 10.625755ms
+raa_fn Permutation::interleave3 12.515845ms
+raa_fn Permutation::interleave2 12.490401ms
+raa_fn Permutation::interleave3 12.414951ms
+raa_fn Permutation::interleave2 10.298995ms
+raa_fn parallel_accumulator 4.811791ms
+raa_fn parallel_accumulator 7.878017ms
+raa_fn encode_bits_ser_with_timings 7.893424ms
+raa_fn parallel_accumulator 12.172815ms
+raa_fn Permutation::interleave3 4.677438ms
+raa_fn Permutation::interleave3 4.323426ms
+raa_fn parallel_accumulator 6.231142ms
+raa_fn encode_bits_ser_with_timings 6.264801ms
+raa_fn parallel_accumulator 6.361507ms
+raa_fn parallel_accumulator 6.27874ms
+raa_fn parallel_accumulator 6.632318ms
+raa_fn encode_bits_ser_with_timings 6.713999ms
+raa_fn parallel_accumulator 6.510218ms
+raa_fn parallel_accumulator 6.811757ms
+raa_fn parallel_accumulator 6.655375ms
+raa_fn parallel_accumulator 7.055424ms
+raa_fn encode_bits_ser_with_timings 7.077737ms
+raa_fn parallel_accumulator 10.04522ms
+raa_fn parallel_accumulator 10.34846ms
+raa_fn parallel_accumulator 7.573769ms
+raa_fn parallel_accumulator 11.583618ms
+raa_fn parallel_accumulator 10.258725ms
+raa_fn parallel_accumulator 11.887068ms
+raa_fn parallel_accumulator 11.864444ms
+raa_fn parallel_accumulator 12.625873ms
+raa_fn Permutation::interleave3 2.648033ms
+raa_fn Permutation::interleave3 5.418922ms
+raa_fn Permutation::interleave3 5.294769ms
+raa_fn Permutation::interleave3 5.878797ms
+raa_fn Permutation::interleave3 6.5416ms
+raa_fn Permutation::interleave3 6.263039ms
+raa_fn Permutation::interleave3 5.405617ms
+raa_fn Permutation::interleave3 5.968948ms
+raa_fn Permutation::interleave3 6.502644ms
+raa_fn Permutation::interleave3 6.293808ms
+raa_fn parallel_accumulator 8.583103ms
+raa_fn encode_bits_ser_with_timings 8.62711ms
+raa_fn parallel_accumulator 13.946937ms
+raa_fn parallel_accumulator 13.85374ms
+raa_fn encode_bits_ser_with_timings 13.873839ms
+raa_fn parallel_accumulator 9.126797ms
+raa_fn encode_bits_ser_with_timings 9.149537ms
+raa_fn parallel_accumulator 14.032537ms
+raa_fn parallel_accumulator 14.181547ms
+raa_fn encode_bits_ser_with_timings 14.19868ms
+raa_fn parallel_accumulator 14.162322ms
+raa_fn encode_bits_ser_with_timings 14.182839ms
+raa_fn parallel_accumulator 14.369848ms
+raa_fn parallel_accumulator 14.530001ms
+raa_fn parallel_accumulator 14.914874ms
+raa_fn Permutation::interleave3 3.105381ms
+raa_fn Permutation::interleave3 2.846477ms
+raa_fn Permutation::interleave3 3.434622ms
+raa_fn Permutation::interleave3 3.16951ms
+raa_fn Permutation::interleave3 4.025492ms
+raa_fn Permutation::interleave3 5.785528ms
+raa_fn Permutation::interleave3 6.254007ms
+raa_fn Permutation::interleave3 6.531459ms
+raa_fn parallel_accumulator 3.172143ms
+raa_fn encode_bits_ser_with_timings 3.215029ms
+raa_fn parallel_accumulator 9.152582ms
+raa_fn encode_bits_ser_with_timings 9.173454ms
+raa_fn parallel_accumulator 9.003768ms
+raa_fn encode_bits_ser_with_timings 9.022372ms
+raa_fn parallel_accumulator 9.026802ms
+raa_fn parallel_accumulator 9.260391ms
+raa_fn encode_bits_ser_with_timings 9.276916ms
+raa_fn parallel_accumulator 9.083989ms
+raa_fn encode_bits_ser_with_timings 9.143309ms
+raa_fn encode_bits_ser_with_timings 9.072581ms
+raa_fn parallel_accumulator 4.516655ms
+raa_fn parallel_accumulator 9.301978ms
+raa_fn encode_bits_ser_with_timings 9.319953ms
+raa_fn parallel_accumulator 9.347791ms
+raa_fn encode_bits_ser_with_timings 9.374028ms
+raa_fn parallel_accumulator 9.283489ms
+raa_fn encode_bits_ser_with_timings 9.351951ms
+raa_fn encode_bits_ser_with_timings 4.531512ms
+raa_fn parallel_accumulator 4.608194ms
+raa_fn encode_bits_ser_with_timings 4.618945ms
+raa_fn parallel_accumulator 4.605983ms
+raa_fn encode_bits_ser_with_timings 4.622114ms
+raa_fn parallel_accumulator 9.566091ms
+raa_fn encode_bits_ser_with_timings 9.578997ms
+raa_fn parallel_accumulator 4.380533ms
+raa_fn parallel_accumulator 9.580254ms
+raa_fn encode_bits_ser_with_timings 9.595763ms
+raa_fn encode_bits_ser_with_timings 4.39214ms
+raa_fn parallel_accumulator 4.816042ms
+raa_fn encode_bits_ser_with_timings 4.833384ms
+raa_fn parallel_accumulator 4.514561ms
+raa_fn encode_bits_ser_with_timings 4.525298ms
+raa_fn parallel_accumulator 4.567843ms
+raa_fn encode_bits_ser_with_timings 4.586277ms
+degree 17, raa encode time 102.958762ms
+degree 17, raa merkle time 11.133543ms
+one commitment written
+16 commitments squeezed
+linear combo 32.571272ms
+eval 39.094258ms
+raa_fn repetition_code_long 2.267273ms
+raa_fn Permutation::interleave_long 1.442417ms
+raa_fn parallel_accumulator 1.952179ms
+raa_fn parallel_accumulator 4.63912ms
+raa_fn parallel_accumulator_long 4.683114ms
+raa_fn Permutation::interleave_long 3.971736ms
+raa_fn parallel_accumulator 2.053486ms
+raa_fn parallel_accumulator 6.03699ms
+raa_fn parallel_accumulator_long 6.123436ms
+intermediate raa steps 23.27673ms
+transforms 51.485913ms
+split 20.901278ms
+[basefold commit start] stage=raa_intermediates polys=6 num_vars=19
+[basefold commit end] stage=raa_intermediates commitments=6 elapsed=222.504926ms
+build perms 131.141893ms
+[basefold commit start] stage=permutation polys=8 num_vars=19
+[basefold commit end] stage=permutation commitments=8 elapsed=247.119621ms
+accum 7.474045ms
+lc 6.779404ms
+sumchecks 124.540033ms
+[basefold open start] polys=14 commitments=14 points=14 evals=14
+[basefold open end] elapsed=426.756485ms
+queries usize 2004 of 28 commitments written
+collect queries 1.338777ms
+verify sumchecks 17.762µs
+VERIFY
+batch verify 19.557µs
+read field element time 1.086698ms
+verify merkle paths 578.15µs
+linear combo 920.476µs
+verify sumchecks 13.834µs
+VERIFY
+batch verify 15.292µs
+read field element time 975.314µs
+verify merkle paths 586.929µs
+linear combo 1.14387ms
+verify sumchecks 14.358µs
+VERIFY
+batch verify 14.072µs
+read field element time 965.203µs
+verify merkle paths 596.587µs
+linear combo 1.0289ms
+verify sumchecks 12.233µs
+VERIFY
+batch verify 14.567µs
+read field element time 964.159µs
+verify merkle paths 598.209µs
+linear combo 1.177587ms
+verify sumchecks 12.448µs
+VERIFY
+batch verify 13.143µs
+read field element time 966.096µs
+verify merkle paths 614.539µs
+linear combo 1.241131ms
+verify sumchecks 11.386µs
+VERIFY
+batch verify 22.56µs
+read field element time 976.596µs
+verify merkle paths 641.221µs
+linear combo 1.057883ms
+verify sumchecks 11.516µs
+VERIFY
+batch verify 12.995µs
+read field element time 1.021906ms
+verify merkle paths 637.95µs
+linear combo 1.223045ms
+verify sumchecks 12.319µs
+VERIFY
+batch verify 13.405µs
+read field element time 967.496µs
+verify merkle paths 616.109µs
+linear combo 1.696143ms
+verify sumchecks 12.503µs
+VERIFY
+batch verify 13.884µs
+read field element time 1.006674ms
+verify merkle paths 624.729µs
+linear combo 1.200771ms
+verify sumchecks 12.217µs
+VERIFY
+batch verify 13.018µs
+read field element time 1.013794ms
+verify merkle paths 603.43µs
+linear combo 1.273913ms
+verify sumchecks 11.627µs
+VERIFY
+batch verify 12.914µs
+read field element time 1.000474ms
+verify merkle paths 629.644µs
+linear combo 1.200332ms
+verify sumchecks 16.693µs
+VERIFY
+batch verify 13.997µs
+read field element time 1.059254ms
+verify merkle paths 651.646µs
+linear combo 1.520847ms
+verify sumchecks 12.382µs
+VERIFY
+batch verify 14.108µs
+read field element time 1.060095ms
+verify merkle paths 655.895µs
+linear combo 1.485787ms
+verify sumchecks 11.805µs
+VERIFY
+batch verify 15.272µs
+read field element time 1.110017ms
+verify merkle paths 687.271µs
+linear combo 1.191007ms
+verify sumchecks 12.321µs
+VERIFY
+batch verify 19.105µs
+read field element time 1.182481ms
+verify merkle paths 653.025µs
+linear combo 1.104343ms
+verify sumchecks 12.075µs
+VERIFY
+batch verify 13.545µs
+read field element time 1.089693ms
+verify merkle paths 680.844µs
+linear combo 1.298515ms
+verify sumchecks 11.629µs
+VERIFY
+batch verify 14.187µs
+read field element time 1.119482ms
+verify merkle paths 678.37µs
+linear combo 1.060622ms
+verify sumchecks 11.973µs
+VERIFY
+batch verify 14.472µs
+read field element time 1.154058ms
+verify merkle paths 677.948µs
+linear combo 1.125537ms
+verify sumchecks 12.384µs
+VERIFY
+batch verify 15.323µs
+read field element time 1.122499ms
+verify merkle paths 652.46µs
+linear combo 1.269635ms
+verify sumchecks 11.616µs
+VERIFY
+batch verify 13.717µs
+read field element time 1.152453ms
+verify merkle paths 667.173µs
+linear combo 1.291371ms
+*************************************************************************
+========Blaze Experiment Results=========================================
+PCS: blaze64
+Witness size: 2^22
+Total commit time: 0.132577 s
+Total open time: 1.349162 s
+Total proof size: 15421856 B (15060.406250 KB)
+Verifier samples: 20
+Total verifier time: 0.006986 s
+========End Blaze Experiment Results=====================================
+*************************************************************************
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL /work/baselines/legacy-target/plonkish/release/deps/blaze_experiment-314582b36704aeac --k 22"
+	User time (seconds): 27.71
+	System time (seconds): 5.25
+	Percent of CPU this job got: 1466%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:02.24
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 2103344
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 602084
+	Voluntary context switches: 19574
+	Involuntary context switches: 10111
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 56
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

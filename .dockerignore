@@ -1,0 +1,20 @@
+# Exclude build caches, git metadata, and fresh run outputs
+# when building the Docker image.
+.git
+/target
+**/target
+/runs
+/.artifact-runs
+/.cache
+**/.venv
+**/venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+*.py[cod]
+# Keep local archives and editor backups outside the build context.
+/paper_results
+/outputs
+/profile_output
+**/*~
+**/[#]*#

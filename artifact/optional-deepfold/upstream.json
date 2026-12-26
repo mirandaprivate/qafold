@@ -1,0 +1,162 @@
+{
+  "upstream": "https://github.com/paulguoyanpei/DeepFold-Hyperplonk",
+  "revision": "414802643f943476ce4219b66a05d036e7d1ec5c",
+  "archive_url": "https://codeload.github.com/paulguoyanpei/DeepFold-Hyperplonk/tar.gz/414802643f943476ce4219b66a05d036e7d1ec5c",
+  "archive_sha256": "491cc4896c5ecb92bdf417c8249365c25744c5ab16ea9a422974c3a5c57e9e52",
+  "files": {
+    ".gitignore": {
+      "sha256": "e2b0a6a736bb2cf78f6f01d493780d08a5c80d7ae5a81aafd7706eeaa449c9ed",
+      "size": 14
+    },
+    "Cargo.lock": {
+      "sha256": "669cef8955fa097b1a4726df643dc44e9a122c75ece2bf046cd2ae0974219658",
+      "size": 18529
+    },
+    "Cargo.toml": {
+      "sha256": "5aa44d49186310f5f10506c352c37177f337ee2c60c567a1450c44055b84c145",
+      "size": 94
+    },
+    "README.md": {
+      "sha256": "ddef63bb9c55d2740a3511b8505c3cb32f35d02af0899694a2f45befdea21078",
+      "size": 1094
+    },
+    "arithmetic/Cargo.toml": {
+      "sha256": "daac3edc89a4b00ce83c7bebeac0f25c6b480bbc7354d4b82500433fdbbff96d",
+      "size": 242
+    },
+    "arithmetic/src/field.rs": {
+      "sha256": "7acb9001597b7dc9fda690384d5336a3655a163b5b6ca3c095a8c4c4412e90c5",
+      "size": 3354
+    },
+    "arithmetic/src/field/bn_254.rs": {
+      "sha256": "177e2d41541e21d5475d64bab71dff80038a6bb9cff0ce3912f4adaad6dc90e8",
+      "size": 3663
+    },
+    "arithmetic/src/field/goldilocks64.rs": {
+      "sha256": "bba65ffc813cb0554797d25b40ad9987ae3c8d4b680bd4c001a38eb237f40d29",
+      "size": 12945
+    },
+    "arithmetic/src/lib.rs": {
+      "sha256": "9adbe706303d5c88f0a51368bc63dde35d1097691b9dd7de227e6e1b548029d1",
+      "size": 48
+    },
+    "arithmetic/src/mul_group.rs": {
+      "sha256": "d504a72bb386d9ee9f96e08f7c1008f5705492254d847bcaeb459f0e0418ede8",
+      "size": 4895
+    },
+    "arithmetic/src/poly.rs": {
+      "sha256": "9f780e671a529fba577df4817ee3dc3bfbd3cee91fe6ab5800eaa33d9695d425",
+      "size": 3442
+    },
+    "bench_kzg.py": {
+      "sha256": "c95a89cc308ca6b3260ae68d1007831586613393cd33b9aef4abd569f58d073c",
+      "size": 683
+    },
+    "hyperplonk/Cargo.toml": {
+      "sha256": "e7aa9e18320ed7dab3ac4e6b97b932644f85cb392e0d3d4313f12ffac16aadf1",
+      "size": 450
+    },
+    "hyperplonk/benches/basefold.rs": {
+      "sha256": "c358a9ae72c1c014f29ff343431fd4cb3d037ad235ea8c488197eb2433fd5d97",
+      "size": 2705
+    },
+    "hyperplonk/benches/deepfold.rs": {
+      "sha256": "231668eb72dca6c3dd17e9e5cf490e60548deeed04122435abe07dec8af775b0",
+      "size": 2704
+    },
+    "hyperplonk/benches/piop.rs": {
+      "sha256": "c59bcba6813407622424cce17722832d3273503a7d053fb110fdd84d884bcd0b",
+      "size": 2357
+    },
+    "hyperplonk/src/circuit.rs": {
+      "sha256": "fa10d57703e6369ed0b82fe5a18149c18c9008ef726df7df590127c5b1d1f51f",
+      "size": 1463
+    },
+    "hyperplonk/src/lib.rs": {
+      "sha256": "d8e0c2f15fe06f70a59661e69309e5177b4d63e04f3943c3b67ceae61874adfa",
+      "size": 2098
+    },
+    "hyperplonk/src/prod_eq_check.rs": {
+      "sha256": "e9fb2d2d2db08692ded772562d2b71a2b1ed83b435eef20b5f42abb42984053c",
+      "size": 4749
+    },
+    "hyperplonk/src/prover.rs": {
+      "sha256": "589d30c8ca61af2d6e9c5a987bcc15d015cc8eaa911c14264a921f6daf59236a",
+      "size": 6554
+    },
+    "hyperplonk/src/sumcheck.rs": {
+      "sha256": "26f6b659c1011b476c324fba02f4763ab3ada67ff09a4b8a8c81540eaf8cb6f8",
+      "size": 6154
+    },
+    "hyperplonk/src/verifier.rs": {
+      "sha256": "589a0540b4c1b9bb41aa28da212aa943e7921d283b4886c5cefb5151333fadad",
+      "size": 5310
+    },
+    "poly_commit/Cargo.toml": {
+      "sha256": "69b6b9843c5f25c77cd310898ada60ee59d2f6adc0d6440ae89ad66475cd465b",
+      "size": 619
+    },
+    "poly_commit/benches/deepfold.rs": {
+      "sha256": "e508805f9f896c09819bf7249fb67f29d89a0337d87326b2fb4f4b83a6947e65",
+      "size": 2942
+    },
+    "poly_commit/benches/kzg.rs": {
+      "sha256": "7fdc11c54d02323febfcbdd7d6e7139e6d8ed546d6b3a1ee464753c224d4ad69",
+      "size": 2637
+    },
+    "poly_commit/src/basefold.rs": {
+      "sha256": "6f094a8f5ea59aac344fd1ebf383a4379d0b73ff4fd01efd0546200c75001e67",
+      "size": 15549
+    },
+    "poly_commit/src/deepfold.rs": {
+      "sha256": "78c561a8d09f378a13c5a41ebe320457c66d2abbcf2942437875e3c179bc7470",
+      "size": 15549
+    },
+    "poly_commit/src/lib.rs": {
+      "sha256": "bf525c8d859165380409f99619abdaf5320275c833c50a178f6bc05ddb877115",
+      "size": 3397
+    },
+    "poly_commit/src/nil.rs": {
+      "sha256": "74e1fc7f30f791455865608420dc05610fcedb5f583f4809e6d2621082bb46ff",
+      "size": 1759
+    },
+    "poly_commit/src/shuffle.rs": {
+      "sha256": "c3691b00937e0baa3f4b7c1acbc0f4d3d03b881b6072c855c5833fd230625415",
+      "size": 5663
+    },
+    "util/Cargo.toml": {
+      "sha256": "4fcec9bb1d678f56bba20df44f968c5c921799bdfc940975be3bfda004dd5b8c",
+      "size": 261
+    },
+    "util/src/fiat_shamir.rs": {
+      "sha256": "848804e32a711badb7e167490b7cd59a9fcfe54fd27ac81887d607ce73bc2d20",
+      "size": 3333
+    },
+    "util/src/lib.rs": {
+      "sha256": "b85ac460a6b6ba1859aa7853881cedaddeec2334e8b4ffd4b90c23993be49df8",
+      "size": 42
+    },
+    "util/src/merkle_tree.rs": {
+      "sha256": "7caf5b545624406f648334b4119610cf62238ce868ac5602feb7d111606d26f4",
+      "size": 5038
+    }
+  },
+  "integration_changes": {
+    "Cargo.lock": {
+      "before_sha256": "669cef8955fa097b1a4726df643dc44e9a122c75ece2bf046cd2ae0974219658",
+      "after_sha256": "a0cdd11858ef68a7a2109f2a11594482fd75a55edab233fded7e116ec36ab74a"
+    },
+    "arithmetic/src/field/goldilocks64.rs": {
+      "before_sha256": "bba65ffc813cb0554797d25b40ad9987ae3c8d4b680bd4c001a38eb237f40d29",
+      "after_sha256": "ebe594e229ee91f5b0d2bbd348f974922f7ce339b4d9571e3adcddc9588924ff"
+    },
+    "poly_commit/Cargo.toml": {
+      "before_sha256": "69b6b9843c5f25c77cd310898ada60ee59d2f6adc0d6440ae89ad66475cd465b",
+      "after_sha256": "a70454e2cb4f8dfb6d4eef67dee88b72eed8fe87ef7c8cbcc00fc5069a38e2f5"
+    },
+    "util/src/fiat_shamir.rs": {
+      "before_sha256": "848804e32a711badb7e167490b7cd59a9fcfe54fd27ac81887d607ce73bc2d20",
+      "after_sha256": "994ab04c1e968120e9b389668fdaa71904368c339af239ca703d0cf4bcf6081c"
+    }
+  }
+}

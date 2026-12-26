@@ -1,0 +1,36 @@
+[workspace]
+members = [
+    "atomic_proof",
+    "brakefold",
+    "composite",
+    "mat",
+    "fsproof",
+    "poly-commit",
+]
+exclude = ["whir"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+authors = ["Anonymous"]
+description = "SwitchFold and QAFold: code-agnostic succinct multilinear polynomial commitments via recursive code switching"
+keywords = ["cryptography", "commitments", "polynomial-commitment", "code-switching", "zksnark"]
+include = ["Cargo.toml", "src", "README.md", "LICENSE_MIT"]
+categories = ["cryptography"]
+license = "MIT"
+edition = "2021"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+incremental = true
+debug = true
+
+[profile.test]
+opt-level = 3
+debug-assertions = true
+incremental = true
+debug = true
+
+[patch.crates-io]
+# Local poly-commit is used; remote patch disabled.

@@ -1,0 +1,29 @@
+
+
+*************************************************************************
+*************************************************************************
+========Running Brakedown PC Experiment for witness size 2^30============
+*************************************************************************
+*************************************************************************
+
+claim_prepare_s=0.548829620
+monomial_claim=8daa81cf5cafacab2d69fbc2fb14d875
+actual_rayon_workers=32
+Brakedown PC experiment
+num variables: 2^30
+polynomial length: 1073741824
+message matrix shape: 2097152 x 512
+codeword rows: 4194304
+queries: 3293
+setup time: 0.945800 s
+commit time: 72.771896 s
+commit size: 64 bytes
+open time: 0.457098 s
+verify time: 0.432340 s
+proof size: 63507584 bytes
+wire_root=71e74f34a0290dfe0acfea8cb3b6abe861364901a977b74808c317eced33fc0a wire_blake3=53800b593e159cdf9ad4963535a436a7dfcd6cbb443cd1590242b2894b788b49 bytes=63507584
+verify result: true
+memory after setup: rss 1541.04 MiB, peak rss 1541.04 MiB
+memory after commit: rss 68477.71 MiB, peak rss 69561.05 MiB
+memory after open: rss 68477.71 MiB, peak rss 69561.05 MiB
+memory after verify: rss 68477.84 MiB, peak rss 69561.05 MiB

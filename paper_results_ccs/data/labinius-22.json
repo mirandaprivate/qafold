@@ -1,0 +1,47 @@
+{
+  "tag": "labinius-22",
+  "argv": [
+    "lattice/target/release/labinius",
+    "--suite",
+    "l"
+  ],
+  "env": {
+    "RAYON_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "OMP_DYNAMIC": "FALSE",
+    "LC_ALL": "C",
+    "BENCH_CPU": "3"
+  },
+  "started": "2026-12-26T09:26:53.487197+00:00",
+  "cpus": [
+    3
+  ],
+  "cores": [
+    [
+      0,
+      3
+    ]
+  ],
+  "cpu_observer": 16,
+  "max_mib_before": 361078,
+  "binary_sha256": "afae3ef8b49b4151c140c812fb8e74d6d12511df47c52aae713963be875dd932",
+  "hz": 100,
+  "limit_address_space_gib": 341.0,
+  "sample_interval_s": 0.1,
+  "exit": 0,
+  "ended": "2026-12-26T09:27:21.304132+00:00",
+  "wall_s": 27.789299313910306,
+  "user_s": 25.65491099999997,
+  "system_s": 2.120909000000001,
+  "interleaved": true,
+  "masks": [
+    [
+      3
+    ]
+  ],
+  "peak_tasks": 1,
+  "peak_active": 1,
+  "sampled_peak_kib": 1578864,
+  "log_sha256": "87fb77fddeecb66ed163e83b5cad3ef371eca4b07af0844ad116c978ed0303fb",
+  "cpu_sha256": "333ab6a41535958b56a31ef24b3bd717f7173b6743f4c7b630cf78a4c028fffe"
+}

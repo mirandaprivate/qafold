@@ -1,0 +1,43 @@
+{
+  "schema": "switchfold-optional-deepfold-validation/v1",
+  "status": "PASS",
+  "scope": "New optional scaffold only; existing vendored tree and root Cargo integration not removed",
+  "upstream_revision": "414802643f943476ce4219b66a05d036e7d1ec5c",
+  "archive_sha256": "491cc4896c5ecb92bdf417c8249365c25744c5ab16ea9a422974c3a5c57e9e52",
+  "upstream_regular_files": 34,
+  "reconstructed_files_identical_to_existing_integration": true,
+  "wrapper_identical": true,
+  "integration_diff_sha256": "14016cc50546a1cee549e37a131341662a9361f20f306bf560fd81ab2e3f4060",
+  "scaffold_sha256": {
+    "Cargo.lock": "f993899e125cfddbf2da1a5b9cf345e43e4162c0f236da88f97cd5872b110d2a",
+    "Cargo.toml.in": "26842edd5825bb1921b2a71d139ee9f47ba49263e5b523d493f7dc6daad67a16",
+    "benchmark.rs": "c9f9ea494dd00020789221242a09975203b9f906897926026a07264200ab3c4c",
+    "integration.py": "60b5704beb1a567dfa3aa0ff663a12e9c0936a381c20118fd640ccb0919a7164",
+    "prepare.py": "531c14c47ad8389e8470de4c5b9f0f2998992b4de506348ff4bd629d8593aca2",
+    "test_prepare.py": "a56b78e01d734f6c67995331e01c59e4bcbc96accab351bcc2e9e8acb3e56d86",
+    "upstream-prepared.lock": "a0cdd11858ef68a7a2109f2a11594482fd75a55edab233fded7e116ec36ab74a",
+    "upstream.json": "f7830ceec64326c4331fbb075b84a6523ee5d36dbac9055f91017d63fc08b8ba",
+    "README.md": "42f024674a390440ae5830901bce151cf3a0884f99f7ad88946497719400cf93"
+  },
+  "preparation_tests": {
+    "passed": 4,
+    "skipped": 0
+  },
+  "smoke": {
+    "log_size": 10,
+    "query_count": 100,
+    "inverse_rate": 2,
+    "configured_rayon_threads": 64,
+    "native_deepfold_workers": 1,
+    "verifier_warmups": 1,
+    "verifier_samples": 3,
+    "verifier_batch_size": 1,
+    "cargo_offline": true,
+    "cargo_locked": true,
+    "exit_code": 0,
+    "log_sha256": "a9f7b614067c65a957804263b91d74b143bfb0b8d83a5a2fbe49778f7ac584cb"
+  },
+  "toolchain": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)",
+  "license_status": "unresolved; externalization is not a license grant",
+  "historical_measurements_updated": false
+}

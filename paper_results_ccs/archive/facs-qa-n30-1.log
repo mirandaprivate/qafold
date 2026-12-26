@@ -1,0 +1,52 @@
+available_kib=384213988 required_gib=0
+command= /work/baselines/on-cores env FACS_CODE=qa FACS_LOG_SIZE=30 SECURITY_BITS=95 FACS_VERIFY_RUNS=7 FACS_VERIFY_WARMUPS=1 FACS_VERIFY_THREAD_COUNTS=32 FACS_INPUT=sequential FACS_PROFILE=0 FACS_MAX_MEMORY_GIB=340 FACS_SAMPLING_PROFILE=midpoint FACS_BATCH_SLACK_DIVISOR=32 FACS_DRY_RUN=0 /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_facs-74af7b19fa11b0e9
+scheme,backend,log_n,sampling_security_bits,setup_s,commit_s,prove_s,verify_reduction_s,exact_decide_s,reduction_bytes,decider_message_bytes,accepted
+FACS_PROTOCOL_VERSION,qa,protocol_version=FACS-PC-v3-matrix-decide
+FACS_VERIFY_CONFIG,qa,runs=7,warmups=1,thread_counts=32,primary_threads=32,primary_statistic=upper_median,decider_runs=1,decider_threads=32,profile_enabled=false
+FACS_PARAMETERS,qa,base_message=32768,base_codeword=65536,epsilon=0.03713679247560861,epsilon_b=0.005863704075096095,source_queries=1887,batch_queries=24316,batch_slack_divisor=32,sampling_profile=midpoint,base_relative_distance=0.43317263348816837,tensor_relative_distance=0.18763853040307504,sampling_internal_bits=103
+FACS_PREFLIGHT,qa,log_n=30,generator_gib=32.000,resident_gib=192.000,encoding_scratch_gib=96.000,queries_gib=0.207,estimated_peak_gib=302.617,available_gib=340.000
+FACS_PHASE,qa,setup,167.850690
+FACS_INPUT,pattern=sequential
+FACS_PHASE,qa,input,7.704507
+FACS_PHASE,qa,commit,59.579226
+FACS_PHASE,qa,prove,641.410248
+FACS_PROVER_TIMING,qa,commit_s=59.579226140,accumulation_prove_s=641.410247289,terminal_witness_handoff_s=0.000000645,total_prove_s=641.410247934,accumulation_commit_prove_s=700.989473429,total_commit_prove_s=700.989474074,terminal_handoff_kind=owned_message_transfer,terminal_serialization_timed=false
+FACS_VERIFY_SAMPLE,qa,threads=32,run=0,seconds=0.073489
+FACS_VERIFY_SAMPLE,qa,threads=32,run=1,seconds=0.073948
+FACS_VERIFY_SAMPLE,qa,threads=32,run=2,seconds=0.067299
+FACS_VERIFY_SAMPLE,qa,threads=32,run=3,seconds=0.066090
+FACS_VERIFY_SAMPLE,qa,threads=32,run=4,seconds=0.064983
+FACS_VERIFY_SAMPLE,qa,threads=32,run=5,seconds=0.063594
+FACS_VERIFY_SAMPLE,qa,threads=32,run=6,seconds=0.063717
+FACS_VERIFY_STATS,qa,threads=32,runs=7,warmups=1,median_s=0.066090,mean_s=0.067589,min_s=0.063594,max_s=0.073948,primary=true
+FACS_MATRIX_ACCUMULATION,qa,matrix_claim_count=2,matrix_check_location=decide,online_matrix_batch_paths=0
+FACS_PHASE,qa,verify_reduction,0.066090
+FACS_PHASE,qa,final_decide,63.796668
+FACS_DECIDER_TIMING,qa,message_check_s=63.790746997,matrix_check_s=0.005920156,total_decide_s=63.796667937,matrix_check_kind=exact_component_matrix_mle,terminal_matrix_witness_bytes=0
+FACS_VERIFICATION,qa,accumulation_verify_s=0.066090,final_decide_s=63.796668,complete_check_s=63.862758,accepted=true
+FACS_PROOF_SIZE_BREAKDOWN,qa,field_element_bytes=16,field_message_vectors=96,field_message_elements=290,field_message_bytes=4640,root_count=5,root_bytes=160,query_records=147783,query_value_elements=4729056,query_value_bytes=75664896,sibling_hashes=3990141,sibling_hash_bytes=127684512,serialization_overhead_bytes=2365320,reduction_bytes=205719528,terminal_witness_bytes=17179869192,full_bytes=17385588720,primary_proof_bytes=205719528,primary_excludes_terminal_witness=true
+FACS_CSV,qa,30,95,167.850690,59.579226,641.410248,0.066090,63.796668,205719528,17179869192,true
+FACS_PEAK_RSS,qa,VmHWM:	308816676 kB
+	Command being timed: "/work/baselines/on-cores env FACS_CODE=qa FACS_LOG_SIZE=30 SECURITY_BITS=95 FACS_VERIFY_RUNS=7 FACS_VERIFY_WARMUPS=1 FACS_VERIFY_THREAD_COUNTS=32 FACS_INPUT=sequential FACS_PROFILE=0 FACS_MAX_MEMORY_GIB=340 FACS_SAMPLING_PROFILE=midpoint FACS_BATCH_SLACK_DIVISOR=32 FACS_DRY_RUN=0 /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_facs-74af7b19fa11b0e9"
+	User time (seconds): 9046.00
+	System time (seconds): 753.17
+	Percent of CPU this job got: 1033%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 15:47.79
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 308816676
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 415807856
+	Voluntary context switches: 1550894
+	Involuntary context switches: 26380
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

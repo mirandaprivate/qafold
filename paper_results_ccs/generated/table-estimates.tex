@@ -1,0 +1,35 @@
+\begin{table}[t]
+\centering
+\caption{Checks at the largest measured input. \(P_h\) is measured in seconds.
+The last three columns give signed prediction errors in percent.}
+\label{tab:projection}
+\footnotesize\setlength{\tabcolsep}{1.6pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Implementation & \(h\) & Scale & \(P_h\) & Prover & Size & Verify\\
+\midrule
+Gust-QA, infl. & 28 & \(4\times\) & 121.12 & -86.4 & -15.1 & -38.0 \\
+Gust-QA, fixed & 28 & \(4\times\) & 13.60 & -52.8 & -19.5 & -9.1 \\
+BrakingBase & 26 & \(16\times\) & 85.81 & -14.3 & -2.3 & -8.1 \\
+Gust Add-RS, infl. & 28 & \(4\times\) & 14.67 & +5.7 & -22.7 & -44.9 \\
+Gust Add-RS, fixed & 28 & \(4\times\) & 8.89 & +0.7 & -1.5 & -24.7 \\
+BitZ & 35 & \(4\times\) & 30.43 & +25.5 & -7.2 & +17.1 \\
+LaBinius, clear & 24 & \(50.6\times\) & 2.50 & -10.4 & +12.0 & +23.1 \\
+LaBinius, BD & 24 & \(50.6\times\) & 2.49 & -25.4 & +1.0 & +0.8 \\
+DeepFold & 28 & \(4\times\) & 412.65 & -0.3 & -0.9 & -1.2 \\
+Zeromorph-FRI & 26 & \(16\times\) & 271.98 & -0.3 & -0.2 & +5.6 \\
+Blaze64 & 28 & \(8\times\) & 91.49 & -2.3 & -0.1 & -- \\
+\bottomrule
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}
+\footnotesize\raggedright
+\textbf{Notes.} Scale is the target length divided by \(2^h\), the largest
+measured length. We predict the cost \(Y_h\) from \(h-4\) and \(h-2\)
+and report \(100(\widehat Y_h/Y_h-1)\). Positive errors indicate
+overestimation. This check spans a fourfold increase and gives no
+guarantee at the target. BD denotes bit dropping.
+\end{minipage}
+\end{table}
+\newcommand{\swGustPredicted}{16.52}
+\newcommand{\swGustMeasured}{121.12}

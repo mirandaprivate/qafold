@@ -1,0 +1,3 @@
+whir CommitmentParams { security_bits: 100, log_inv_rate: 1, first_folding: 6, first_reduction: 4, folding: 4, query_grinding: 16, commitment_ood: false }, opening_bits=100.87833057148087
+commit=6.023793515
+P3BIT16,whir,17179869184,32,6.023793515,18.466260523,3.9089479999999996,33,385093,true,true

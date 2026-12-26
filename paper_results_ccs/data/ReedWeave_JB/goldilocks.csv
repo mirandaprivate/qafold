@@ -1,0 +1,4 @@
+base_field,extension_degree,log_d,m,blowup,terminal_coefficients,num_queries,agreement_numerator,agreement_denominator,threads,commit_time_ms,open_time_ms,verify_time_ms,proof_size_KiB
+goldilocks,3,30,64,4,256,101,501,1000,32,36900.812,9518.275,4.348,1190.243
+goldilocks,3,30,64,4,256,101,501,1000,32,33821.843,9496.002,4.141,1192.806
+goldilocks,3,30,64,4,256,101,501,1000,32,35942.745,9785.554,4.197,1199.290

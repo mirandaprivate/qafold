@@ -1,0 +1,99 @@
+[package]
+name = "brakefold"
+version.workspace = true
+authors.workspace = true
+description.workspace = true
+include.workspace = true
+categories.workspace = true
+license.workspace = true
+edition.workspace = true
+
+[lib]
+path = "src/mod.rs"
+
+[[bench]]
+name = "experiment"
+path = "bench/experiment.rs"
+harness = false
+
+[[bench]]
+name = "experiment_brake"
+path = "bench/experiment_brake.rs"
+harness = false
+
+[[bench]]
+name = "experiment_ligero_qa"
+path = "bench/experiment_ligero_qa.rs"
+harness = false
+
+[[bench]]
+name = "experiment_qafold"
+path = "bench/experiment_qafold.rs"
+harness = false
+
+[[bench]]
+name = "experiment_qafold_short"
+path = "bench/experiment_qafold_short.rs"
+harness = false
+
+[[bench]]
+name = "experiment_qafold_short_nonacc"
+path = "bench/experiment_qafold_short_nonacc.rs"
+harness = false
+
+[[bench]]
+name = "experiment_quasar"
+path = "bench/experiment_quasar.rs"
+harness = false
+
+[[bench]]
+name = "experiment_tensorswitch"
+path = "bench/experiment_tensorswitch.rs"
+harness = false
+
+[[bench]]
+name = "experiment_facs"
+path = "bench/experiment_facs.rs"
+harness = false
+
+[[bench]]
+name = "experiment_brakefold_single_instance"
+path = "bench/experiment_brakefold_single_instance.rs"
+harness = false
+
+[dependencies]
+ark-crypto-primitives = { version = "^0.5.0", default-features = false, features = ["sponge", "merkle_tree"] }
+ark-ff = { version = "^0.5.0", default-features = false }
+ark-poly = { version = "^0.5.0", default-features = false }
+ark-serialize = { version = "^0.5.0", default-features = false, features = ["derive"] }
+ark-std = { version = "^0.5.0", default-features = false }
+atomic_proof = { path = "../atomic_proof" }
+blake2 = { version = "0.10", default-features = false }
+blake3 = "1.8.5"
+composite = { path = "../composite", default-features = false }
+digest = "0.10"
+fsproof = { path = "../fsproof", features = ["std", "parallel"] }
+mat = { path = "../mat", default-features = false, features = ["parallel"] }
+poly-commit = { path = "../poly-commit", default-features = false }
+p3-field = "=0.6.2"
+p3-goldilocks = "=0.6.2"
+p3-mersenne-31 = "=0.6.2"
+rand = "0.10.1"
+rayon = { version = "1", optional = true }
+
+[features]
+default = ["std", "parallel"]
+std = [
+    "ark-crypto-primitives/std",
+    "ark-ff/std",
+    "ark-poly/std",
+    "ark-serialize/std",
+    "ark-std/std",
+    "composite/std",
+    "mat/std",
+    "poly-commit/std",
+]
+parallel = ["std", "ark-poly/parallel", "composite/parallel", "mat/parallel", "poly-commit/parallel", "rayon"]
+
+[dev-dependencies]
+sha2 = "0.11"

@@ -1,0 +1,25 @@
+{
+  "check": "c72e367af635c587481f3b235b5af7b77d1d0ab941691ff3869ec5db1aab584d",
+  "compiler": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0",
+  "libraries": {
+    "lib/libspin.a": "c884985adbc84114f03fc0e3f6747822a9ac7f6de6a5aa8e29172267b45d5dda",
+    "libblake3.a": "c6ac140ec6a5c288605abd47c3184c42c249464bc22cd77142f175b767c35f76"
+  },
+  "pcs": "734b1903a9fc67826642c7b31d1a131b22968521baabe41b3539eb9760a4c541",
+  "reference": "d710bee8ab396e4f01863cf38e171c29199085438c9fcbbb806cd16423cc79ba",
+  "revision": "bac3385df939a3fc2842229c6993d1c80c24c6b9",
+  "runner": "cc78c71ec55d18e1355cfab0741f36aafad3ff343ee50ab5b8c2fce0470d0a1f",
+  "sources": {
+    "bench.py": "6816a1e59e1422a9ff0f182bac1558e7a6ad3850842a0450ec91b6c0a46fe008",
+    "src/build.sh": "471bf53a9b57ca241ec5d722058a485f51430e82c433bbf15cd5aa7c9dcffc5f",
+    "src/check_generator.cpp": "6d1c1caa470e6f4250ff3eaafa16192fb212f187dac5622b24e85394d7fddeff",
+    "src/common.hpp": "9eaa1829017dac6a6b030d3b8e896d8930206295f9b34ffc8439f9094cee0181",
+    "src/lanes.hpp": "4b7909c7d0918664c952089726963107d4b49fc0795980589d506edc73cab8ee",
+    "src/matrix.hpp": "2cfc85502659fedaa7d6d1b75fecf84d4498271234da8cfcac85a6fb7890650a",
+    "src/reduction.hpp": "a4fc22e3d39ddde2681ad154115de7bf8e79b2ddae114deb52afc580069d94eb",
+    "src/route.hpp": "bea835ffb1615fd1f317b297298134d2819c7366fc8e0833614ac139e1fa513b",
+    "src/spinfold.cpp": "6950edfd1ad41f6c03d0ed41c375aeb28bd28e108151e809f8abba6364aae06c",
+    "src/structure.hpp": "44c9fc3e0d89d24866eb7e3a3ab033d7ca5cdccde310f7fd5f991fad37bc2802",
+    "src/tables.hpp": "4b19631f429cd459299c57a814bab29681b377dd8d3c3156ce8a4efdf5d42e3b"
+  }
+}

@@ -1,0 +1,16 @@
+ 1/14 Test  #1: spin_rs8 .........................   Passed    3.27 sec
+ 2/14 Test  #2: spin_rs8_avx2 ....................   Passed    3.57 sec
+ 3/14 Test  #3: spin_rs8_gfni ....................   Passed    3.27 sec
+ 4/14 Test  #4: spin_rs8_portable ................   Passed    3.96 sec
+ 5/14 Test  #5: spin_rs8_neon ....................***Skipped   0.00 sec
+ 6/14 Test  #6: spin_turbo_setup .................   Passed    0.77 sec
+ 7/14 Test  #7: spin_certified22 .................   Passed    1.47 sec
+ 8/14 Test  #8: spin_paired15 ....................   Passed    4.78 sec
+ 9/14 Test  #9: spin_packet ......................   Passed   64.53 sec
+10/14 Test #10: spin_api .........................   Passed    8.99 sec
+11/14 Test #11: spin_known_answers ...............   Passed    0.02 sec
+12/14 Test #12: spin_wide_routing ................   Passed    0.12 sec
+13/14 Test #13: spin_setup .......................   Passed    0.01 sec
+14/14 Test #14: spin_prepared_masks ..............   Passed    0.37 sec
+100% tests passed, 0 tests failed out of 14
+Total Test time (real) =  95.15 sec

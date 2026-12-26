@@ -1,0 +1,10 @@
+  detected RAM: 377 GB
+=== Quick benchmarks (single run, 2^32 message elements, hasher=blake3) ===
+
+
+[1e] Bolt XOR (GF(2) expander, XOR-only accumulation)
+  [bolt-xor] allocating m=2^25 n=2^7 c=8 d=64...
+[e2e_bolt_xor d=8 m=2^25 n=2^7 row_nnz=64.0 col_nnz=8.0] expander: 2.91s  rs: 4.50s  merkle: 1.27s  e2e: 8.67s
+BOLT16,bolt-xor,17179869184,8,32,2.910451805,4.497060390,1.266632451,8.674144646
+
+=== Done ===

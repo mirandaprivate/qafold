@@ -1,0 +1,39 @@
+=== Lightning PCS (Brakedown inner code, OpenMP) ===
+OpenMP workers = 32
+poly_var=30  delta=0.005
+alpha=0.343  degree=9  t=37398
+COLUMN_NUMBER=4194304  ROW_NUMBER=256
+right_size=1438647  second_len=2060899
+codeword_len=6255203
+LDPC aggregate time = 7946 ms
+Brakedown inner encode time = 15941 ms
+Hash time = 4088 ms
+Total Commit time = 27975 ms
+Commitment root = ff5a35baf9e131151259a53f0eebe1bcabafd252e20e1f833cc6ae30f15c16ad
+Open time = 2958 ms
+Verifier time = 4687 ms
+Proof size: 739 MB
+Proof size bytes = 774966368 (formula)
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL /work/baselines/lightning/lightning-openmp 30 0.005"
+	User time (seconds): 1043.73
+	System time (seconds): 33.00
+	Percent of CPU this job got: 1639%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:05.66
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 48933048
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 13402960
+	Voluntary context switches: 26517
+	Involuntary context switches: 2117
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 16
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

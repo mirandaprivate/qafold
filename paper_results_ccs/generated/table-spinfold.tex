@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering\small
+\caption{Generator checks for the same commitments to \(2^{37}\) bits. Setup \(S\), Commit \(C\), Open \(O\) and \(P=C+O\) are in seconds. \(V\) includes authentication.}
+\label{tab:spinfold}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Method & \(S\) & \(C\) & \(O\) & \(P\) & MiB & \(V\) (ms) \\
+\midrule
+Direct & 0.42 & 2.95 & 3.54 & 6.47 & 7.40 & 607.08 \\
+SPINFold & 1.10 & 3.24 & 6.36 & 9.59 & 8.73 & 67.60 \\
+\bottomrule
+\end{tabular*}
+\end{table}

@@ -1,0 +1,15 @@
+WARNING: using Sumcheck.verify in module Ligerito conflicts with an existing identifier.
+LIGERITO16,0,32,17179869184,1.011733977,16.279899108,99.673669867,657776,32,0.039702462,true
+LIGERITO16,1,32,17179869184,0.843013153,16.441074138,94.53003779,657776,32,0.041821876,true
+LIGERITO16,2,32,17179869184,0.617617682,16.251979038,97.353048809,657776,32,0.042057404,true
+LIGERITO16,3,32,17179869184,0.645680954,16.349426295,97.600517816,657776,32,0.049364788,true
+Precompiling BinaryFields...
+    432.2 ms  ✓ Unicode
+    466.8 ms  ✓ Printf
+   2097.8 ms  ✓ Dates
+    492.1 ms  ✓ TOML
+    687.3 ms  ✓ Preferences
+    494.3 ms  ✓ PrecompileTools
+   6903.9 ms  ✓ SIMD
+    973.8 ms  ✓ BinaryFields
+  8 dependencies successfully precompiled in 13 seconds

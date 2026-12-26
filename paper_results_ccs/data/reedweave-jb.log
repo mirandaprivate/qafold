@@ -1,0 +1,5 @@
+START goldilocks e=3 log_d=30 m=64 blowup=4 terminal_coefficients=256 num_queries=101 agreement=501/1000 threads=32 timing_model=core-hot-verify verify_repetitions=32 verify_warmups=1 seed=20260906 cpu_list=inherited:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39 memory_policy=inherited:3:[3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  resource_model=jb parameter_selection=explicit-geometry-only warmups=1 repetitions=3
+WARMUP VERIFIED goldilocks e=3 log_d=30 m=64 blowup=4 terminal_coefficients=256 num_queries=101 agreement=501/1000 threads=32 proof_size=1218809
+VERIFIED goldilocks e=3 log_d=30 m=64 blowup=4 terminal_coefficients=256 num_queries=101 agreement=501/1000 threads=32 repetition=1 proof_size=1218809
+VERIFIED goldilocks e=3 log_d=30 m=64 blowup=4 terminal_coefficients=256 num_queries=101 agreement=501/1000 threads=32 repetition=2 proof_size=1221433
+VERIFIED goldilocks e=3 log_d=30 m=64 blowup=4 terminal_coefficients=256 num_queries=101 agreement=501/1000 threads=32 repetition=3 proof_size=1228073

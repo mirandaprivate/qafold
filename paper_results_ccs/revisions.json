@@ -1,0 +1,58 @@
+{
+  "hf": [
+    "jjllzhang/HyperFold",
+    "695f84b0eaf5ccc8bb6f080efdb3173c622f30f8"
+  ],
+  "Gust": [
+    "jjllzhang/Gust",
+    "1084f80bb7c3a4d5ebf55df4790f984d7bc3fe58"
+  ],
+  "binary/Castor": [
+    "jjllzhang/Castor",
+    "590ca8f954c5a9224c10f92308b0faea9e8a18d8"
+  ],
+  "binary/binary-hyperfold": [
+    "jjllzhang/binary-hyperfold",
+    "1e1a2edc1c888dcc9a199ee42397ba65d8731daf"
+  ],
+  "binary/upstream-flock": [
+    "succinctlabs/flock",
+    "d5050a6baaccec3270c0609dd74c9f8d75dd5f24"
+  ],
+  "binary/bolt-rs": [
+    "bcc-research/bolt-rs",
+    "3832e47b24e7b3e10525c9c5bcfc1cfe66d525f2"
+  ],
+  "binary/julia/source": [
+    "bcc-research/Ligerito.jl",
+    "9a0d3a3b9d8217b3c07ba830884bc9e361fba1b5"
+  ],
+  "lattice": [
+    "osdnk/labinius",
+    "96b57f724fc15c8e40495015c01dc3e6d8dfe595"
+  ],
+  "BitZ-PoC": [
+    "albert-garreta/BitZ-PoC",
+    "0648220b59dc41359e9d8c2146ee56ab1b740535"
+  ],
+  "sift": [
+    "jjllzhang/sift",
+    "d98f5edf44b5e7b8741029490b5599bb3387e8ae"
+  ],
+  "ReedWeave": [
+    "jjllzhang/ReedWeave",
+    "b642ca457471701ec10b52e4610e0d658170721e"
+  ],
+  "classic": [
+    "IrreducibleOSS/binius",
+    "0c8c49b5cf7145949d5cbd4a237cda736c0dd1d3"
+  ],
+  "plonky3": [
+    "Plonky3/Plonky3",
+    "72936761d42846bd455235de09d58055eaa78c34"
+  ],
+  "spin-src": [
+    "ladnir/spin_codes",
+    "bac3385df939a3fc2842229c6993d1c80c24c6b9"
+  ]
+}

@@ -1,0 +1,29 @@
+# Build and environment products
+/target/
+**/target/
+**/.venv/
+**/venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.mypy_cache/
+*.py[cod]
+/runs/
+/.artifact-runs/
+/.cache/
+
+# Local development files
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# Local snapshots, raw experiment directories and editor backups
+/paper_results/
+/outputs/
+/profile_output/
+*~
+\#*#

@@ -1,0 +1,17 @@
+{
+  "build": [
+    "cargo",
+    "+nightly-2026-03-21",
+    "build",
+    "--release",
+    "--locked",
+    "--offline",
+    "--bin",
+    "benchmark"
+  ],
+  "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
+  "executable": "99eb6855c45a91f0f7c590f23fcce5eb1c0f956a87bf4a479ec8046d4089705d",
+  "flags": "-C target-cpu=native",
+  "lock_sha256": "92794a4e04370934a841686992f55ce20c1435a7f9f7dab74d2a01359ff743d4",
+  "rev": "1084f80bb7c3a4d5ebf55df4790f984d7bc3fe58"
+}

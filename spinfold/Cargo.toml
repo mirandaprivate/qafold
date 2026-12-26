@@ -1,0 +1,15 @@
+[package]
+name = "spinfold"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+description = "SwitchFold on packed binary messages using Turbo SPIN"
+
+# Keep the recorded Rust dependency graph for QAFold unchanged.
+[workspace]
+
+[[bench]]
+name = "spinfold"
+path = "bench.rs"
+harness = false

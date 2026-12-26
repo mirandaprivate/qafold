@@ -1,0 +1,20 @@
+{
+  "build": [
+    "cargo",
+    "+nightly-2026-03-21",
+    "bench",
+    "--no-run",
+    "--offline",
+    "--locked",
+    "-p",
+    "binius_core",
+    "--bench",
+    "tensor_boolean",
+    "--message-format=json-render-diagnostics"
+  ],
+  "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
+  "driver": "6f348c3fffeeb9dbee97306ef40b46660a23b6bf44c8b4f0238c6f5e2dcaf42e",
+  "executable": "7854e099ce4fc44f0922230ce05188c978f6c108c07360f204b031a57c9c27ce",
+  "flags": "-C target-cpu=native",
+  "lock_sha256": "5b0a3861aec0064a28d4fdd17afab8eac75efc455c7ee836e00b6b031fb83c33"
+}

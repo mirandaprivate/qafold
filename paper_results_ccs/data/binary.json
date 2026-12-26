@@ -1,0 +1,106 @@
+{
+  "adapters": {
+    "binary/Castor/src/bin/bench_pcs.rs": [
+      "bb7aa7127e22bb4979d14f7e418dc0af7a3be142124eb7ef87eff5a256dd7dd0",
+      "88f36c74ef02c7cb9d88fbb7d555a4f1afd63eac78277dd6d0a7c8f37f332747"
+    ],
+    "binary/binary-hyperfold/src/bin/bench_pcs.rs": [
+      "afe61c8e3a1b190955d7225734f142761776eb00dc38deb36b1da840407398d1",
+      "31fa2c05715933792bc5aa5921da71710ba9b53d2d54b15fa06cdb052881f643"
+    ],
+    "binary/bolt-rs/src/bin/quick_bench.rs": [
+      "0ff6e13cbd523569667155f4512e65e873112e1a1e032f647459676a8759f67d",
+      "7fd135f7ac8f6081f0dfb31884ddc1b548d845d4e5d5fd67962f85edd01ee5e8"
+    ]
+  },
+  "binius_driver": "a78269462b2cdb0e340da3bc25df8c176ca2d67324af9e819e03d0076ebbd6d5",
+  "build": {
+    "Castor": {
+      "command": [
+        "cargo",
+        "+nightly-2026-03-21",
+        "build",
+        "--release",
+        "--bin",
+        "bench_pcs",
+        "--locked",
+        "--offline",
+        "--message-format=json-render-diagnostics"
+      ],
+      "exe_sha256": "157add28c3329949b07d0e7edfe41c35830c0a6ceaa7602056c470749502d236",
+      "lock_sha256": "2ed931be922b04bc88746188f05dc4f3693780663a06abc7e0911c2b96360aca"
+    },
+    "binary-hyperfold": {
+      "command": [
+        "cargo",
+        "+nightly-2026-03-21",
+        "build",
+        "--release",
+        "--bin",
+        "bench_pcs",
+        "--no-default-features",
+        "--features",
+        "parallel",
+        "--locked",
+        "--offline",
+        "--message-format=json-render-diagnostics"
+      ],
+      "exe_sha256": "546b992e27b30354116a403d4450e8fe32b02926770774b9066ff505a4c3258b",
+      "lock_sha256": "5392b02dad05f902702ed2aafd80ff8f70554fa7f2048482eae0b05fd451e1a9"
+    },
+    "binius2": {
+      "command": [
+        "cargo",
+        "+nightly-2026-03-21",
+        "build",
+        "--release",
+        "--bin",
+        "binius2-bench",
+        "--locked",
+        "--offline",
+        "--message-format=json-render-diagnostics"
+      ],
+      "exe_sha256": "62128928ae4e46e3871dd85b8fe211a6a57c76d701f17216597c0c9214d595bd",
+      "lock_sha256": "59ab5bd68c53e8b423b0f89f70458608fb4e6f64c39a80c5a846e5d1cb3cb7db"
+    },
+    "bolt-rs": {
+      "command": [
+        "cargo",
+        "+nightly-2026-03-21",
+        "build",
+        "--release",
+        "--bin",
+        "quick_bench",
+        "--locked",
+        "--offline",
+        "--message-format=json-render-diagnostics"
+      ],
+      "exe_sha256": "7e939b36d57e5158757cb9125e7175bd520d6a0011fa9ff2784d0779988b4866",
+      "lock_sha256": "dadddec73a6e3364f3336006c02f67cc16ecbf005ebbb8cbfa827fdbed7875a8"
+    },
+    "upstream-flock": {
+      "command": [
+        "cargo",
+        "+nightly-2026-03-21",
+        "bench",
+        "--no-run",
+        "--bench",
+        "pcs_full",
+        "-p",
+        "flock-prover",
+        "--locked",
+        "--offline",
+        "--message-format=json-render-diagnostics"
+      ],
+      "exe_sha256": "e34d0ca1e7d0facfef533e972160d1926307a89b682b2c52918842606fddd4a5",
+      "lock_sha256": "71d4646bd68801360761ba8e1a1d8fbc0e0217efafe2217c4f20648ebbb4ec0f"
+    }
+  },
+  "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
+  "flags": "-C target-cpu=native",
+  "flock_driver": "ec7ac8b451cef7fa927c4b4d9464a2afcdb533f5e9229536ea4a08c6b5a00a7b",
+  "flock_fast37": "e2234d4d8f00daca7d1dbe8d5fb727b7539375d97989d3a4b839bb8a6f9cd987",
+  "julia_driver": "98364d0629ec62773263120939d619f76e66402eefa003ec07a6596b91757246",
+  "julia_manifest": "b309354a6eba5c44299fb91b31845b8dbf9f18e1e9ad3142d9be7ab7c7cffb7c",
+  "julia_sha256": "0f7517efc895a2deb9b755965afbf75fca676cf996517c578b7cf63a6b138e92"
+}

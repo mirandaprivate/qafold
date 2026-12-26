@@ -1,0 +1,98 @@
+RAYON_NUM_THREADS=32
+Measurement scope: BrakingBase Mersenne-127 PCS Commit, Open and transcript verification.
+Cpus_allowed_list:	0-15,24-39
+Mems_allowed_list:	0-1
+5e8de790f000 interleave:0-1 file=/usr/bin/head mapped=2 active=0 N0=2 kernelpagesize_kB=4
+5e8de7911000 interleave:0-1 file=/usr/bin/head mapped=6 active=0 N0=6 kernelpagesize_kB=4
+Virtual memory limit (KiB): 230686720
+
+running 1 test
+test pcs::multilinear::brakingbase::test::experiment_brakingbase ... RAYON_NUM_THREADS: 32
+Running BrakingBase experiment sweep from 2^20 to 2^26 step 2
+
+*************************************************************************
+========Running BrakingBase Experiment for witness size 2^20========
+*************************************************************************
+
+BrakingBase on Mersenne127:
+SRS size: 576498412 B
+Setup time: 1422.08216 ms
+Commit time: 0.033994622 s
+Commitment size: 29209584 B
+Open time: 1.270579753 s
+Verify time: 27.21361 ms
+Proof size: 9204336 B
+
+ ****Max RAM: 1855892 KB
+
+*************************************************************************
+========Running BrakingBase Experiment for witness size 2^22========
+*************************************************************************
+
+BrakingBase on Mersenne127:
+SRS size: 2305978188 B
+Setup time: 5022.028073 ms
+Commit time: 0.113668761 s
+Commitment size: 116837360 B
+Open time: 4.195699853 s
+Verify time: 34.13452899999999 ms
+Proof size: 10609520 B
+
+ ****Max RAM: 7326148 KB
+
+*************************************************************************
+========Running BrakingBase Experiment for witness size 2^24========
+*************************************************************************
+
+BrakingBase on Mersenne127:
+SRS size: 9223912268 B
+Setup time: 19769.12059 ms
+Commit time: 0.372062946 s
+Commitment size: 467346416 B
+Open time: 16.802956665 s
+Verify time: 39.217019 ms
+Proof size: 12340304 B
+
+ ****Max RAM: 26265580 KB
+
+*************************************************************************
+========Running BrakingBase Experiment for witness size 2^26========
+*************************************************************************
+
+BrakingBase on Mersenne127:
+SRS size: 36895704788 B
+Setup time: 80371.525916 ms
+Commit time: 1.958031109 s
+Commitment size: 1869384688 B
+Open time: 83.852758848 s
+Verify time: 47.043219 ms
+Proof size: 14508912 B
+
+ ****Max RAM: 98746760 KB
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 84 filtered out; finished in 350.36s
+
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL env LOG_MAX_SIZE=26 /work/baselines/legacy-target/brakingbase/release/deps/plonkish_backend-a389ea3d5759e203 pcs::multilinear::brakingbase::test::experiment_brakingbase --exact --ignored --nocapture --test-threads=1"
+	User time (seconds): 2308.21
+	System time (seconds): 451.78
+	Percent of CPU this job got: 787%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:50.62
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 98746760
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 94272819
+	Voluntary context switches: 189340
+	Involuntary context switches: 57023
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

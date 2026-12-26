@@ -1,0 +1,36 @@
+available_kib=385215944 required_gib=350
+command= /work/baselines/on-cores env LOG_MIN_SIZE=30 LOG_MAX_SIZE=30 LOG_STEP=1 TENSORSWITCH_SECURITY_BITS=100 TENSORSWITCH_BRAKEDOWN_LOG_RS_N=8 TENSORSWITCH_BRAKEDOWN_SHAPE_SECURITY_BITS=1 TENSORSWITCH_COMMIT_WARMUPS=0 TENSORSWITCH_COMMIT_SAMPLES=1 TENSORSWITCH_VERIFY_WARMUPS=64 TENSORSWITCH_VERIFY_SAMPLES=21 TENSORSWITCH_VERIFY_BATCH_SIZE=16 TENSORSWITCH_CODE=qa /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_tensorswitch-a02e5db527781169
+TensorSwitch efficiency benchmark: threads=32, sizes=2^30..2^30, step=1, security_bits=100, codes=[Qa]
+scope: materialized tensor commit, real 3n commitment data flow, measured 6n opening workload, recursive proof-oracle commitments, complete BLAKE2s Merkle paths, and direct Lemma 8.1 tail checks; full TensorSwitch IOP acceptance is not checked
+verifier measurement: warmups=64, samples=21, batch_size=16
+
+TensorSwitch (QA code) run starting: witness=2^30, tensor=32768x32768
+code setup completed in 0.006897 s; message_len=32768, codeword_len=65536, qa_distance=0.433172634
+tensor encoder input volume: 3221225472 field elements (3.000x one-dimensional rate-compatible encoding)
+commit completed in 180.678312 s (tensor encoding 43.865727 s, full main Merkle 135.221624 s, commitment auxiliary 1.590961 s); roots=93f1a7908e8b6b2b/d5431774cf30fa54; memory=VmRSS:	   69320 kB; VmHWM:	352365848 kB
+opening completed in 17.272296 s (path extraction 0.000097 s, state release 12.031187 s, 6n arithmetic 4.459780 s, recursive oracle commit and direct tail claim 0.122063 s, oracle_roots=5, tail_oracle_fields=128x2, terminal_fields=286)
+query workload: distance=0.433172634, queries=334, path_depth=32, verifier_hashes=11023, proof=343.843750 KiB, verifier median=1.367256 ms (min 1.366166, max 1.379300); merkle_acceptance=checked, tail_acceptance=checked, full_iop_acceptance=disabled
+TENSORSWITCH_CSV,qa,"TensorSwitch (QA code)",$2^{30}$,1073741824,180.678312,17.272296,343.843750,1.367256,measured_tensor_leading_prover_real_merkle_paths,0.43317263378349619,334,32,286,128,254,11023,179.087351,43.865727,135.221624,1.590961,0.000097,12.031187,4.459780,0.122063
+	Command being timed: "/work/baselines/on-cores env LOG_MIN_SIZE=30 LOG_MAX_SIZE=30 LOG_STEP=1 TENSORSWITCH_SECURITY_BITS=100 TENSORSWITCH_BRAKEDOWN_LOG_RS_N=8 TENSORSWITCH_BRAKEDOWN_SHAPE_SECURITY_BITS=1 TENSORSWITCH_COMMIT_WARMUPS=0 TENSORSWITCH_COMMIT_SAMPLES=1 TENSORSWITCH_VERIFY_WARMUPS=64 TENSORSWITCH_VERIFY_SAMPLES=21 TENSORSWITCH_VERIFY_BATCH_SIZE=16 TENSORSWITCH_CODE=qa /work/baselines/comparison-20261210/build/qafold-target/release/deps/experiment_tensorswitch-a02e5db527781169"
+	User time (seconds): 1632.95
+	System time (seconds): 177.56
+	Percent of CPU this job got: 912%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:18.51
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 352365848
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 92304599
+	Voluntary context switches: 2466
+	Involuntary context switches: 8981
+	Swaps: 0
+	File system inputs: 80
+	File system outputs: 8
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

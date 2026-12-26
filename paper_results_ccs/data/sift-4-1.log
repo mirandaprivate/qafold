@@ -1,0 +1,17 @@
+=========================================
+Sift PCS (derived in 2.6s)
+Hash: BLAKE3
+RBRKS (mem:128g), Sift, 100.18 bits (target=101, g=107), Goldilocks3, PoW=0
+Block 0: d=30 r=2  b=5 log_n=27 queries=72  kind=D h=31 c=3 Sift(ord=81) (radius=62.50%)
+Block 1: d=25 r=7  b=4 log_n=28 queries=29  kind=S h=5  c=0 Johnson (radius=91.16%)
+Block 2: d=21 r=11 b=4 log_n=28 queries=19  kind=S h=5  c=0 Johnson (radius=97.79%)
+Block 3: d=17 r=15 b=4 log_n=28 queries=14  kind=S h=5  c=0 Johnson (radius=99.45%)
+Block 4: d=13 r=19 b=5 log_n=27 queries=11  kind=S h=6  c=0 Johnson (radius=99.86%)
+Terminal: direct g in K_3^{2^8} (256 elements)
+Analytic: 161.05 KiB total (776 B commit + 160.29 KiB open), 3379 tree nodes
+=========================================
+Prover time:   21969.9ms + 95667.5ms = 117637.3ms
+Proof size:    160.51 KiB (776 B commit + 159.75 KiB open)
+Verifier time: 576.98µs (avg over 100 reps)
+Verifier hash: 4.01k (BLAKE3)
+Saved JSON:    data/sift-4-1.metrics.json

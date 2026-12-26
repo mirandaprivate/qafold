@@ -1,0 +1,3 @@
+mu,base_field_bits,r,commit_ms_median,open_ms_median,verify_ms_median,max_rss_kib,proof_bytes
+30,128,4,47921.790243,8644.215673,30.538782,214007208,9190192
+30,128,8,39009.241250,6870.173915,17.417414,188819996,4951104

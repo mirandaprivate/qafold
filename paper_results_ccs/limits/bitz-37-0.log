@@ -1,0 +1,5 @@
+BitZ PCS bench — commit/prove/verify + serialized size + peak heap per shape.
+
+thread 'main' (3412367) panicked at benches/pcs.rs:110:10:
+unsupported Ligerito configuration: "unsupported Ligerito configuration: committed-bit exponent 37, target 100; require m=20..35 and target=64..128"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

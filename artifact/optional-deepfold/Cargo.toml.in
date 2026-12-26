@@ -1,0 +1,23 @@
+[package]
+name = "switchfold-optional-deepfold"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+clap = { version = "4.4", features = ["derive"] }
+deepfold-upstream = { package = "poly_commit", path = "../source/poly_commit" }
+deepfold-arithmetic = { package = "arithmetic", path = "../source/arithmetic" }
+deepfold-util = { package = "util", path = "../source/util" }
+
+[[bin]]
+name = "deepfold_experiment"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+incremental = true
+debug = true

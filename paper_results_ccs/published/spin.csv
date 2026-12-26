@@ -1,0 +1,5 @@
+scheme,configuration,k,threads,pooled_trials,commit_ms,open_ms,total_ms,verify_ms,proof_bytes,source,git_blob
+spin-imt,k16-w2,32,1,10,401.335489,107.80910399999999,509.224568,17.153409500000002,19071960,https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/application_results.json,153d6f240e2754fccfb99bc3c37ef998f67f5cd2
+spin-imt,k18-w2,32,1,10,417.288678,107.743777,525.1211205,13.101909,13037656,https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/application_results.json,153d6f240e2754fccfb99bc3c37ef998f67f5cd2
+spin-turbo,k16-w1,32,1,14,198.713518,74.801185,273.5519115,13.982107,19080120,https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/turbo_applications_20261117.json,12b59df2f4e05922327dc2eeda0aba672ded8c4d
+spin-turbo,k18-w1,32,1,14,200.3941015,72.908134,273.262802,8.834922,13039608,https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/turbo_applications_20261117.json,12b59df2f4e05922327dc2eeda0aba672ded8c4d

@@ -1,0 +1,24 @@
+{
+  "adapters": {
+    "brakefold/Cargo.toml": "d4c79f7e54c3e147b7b0527181749a3da3365e4786a65f60307a76313f0c2b50",
+    "brakefold/bench/experiment_basefold_n30.rs": "1cbaf1776b3f4ba65820d310517d5b95091feb57c5d9d7689d692189d561fc6e"
+  },
+  "build": [
+    "cargo",
+    "bench",
+    "--locked",
+    "--offline",
+    "-p",
+    "brakefold",
+    "--no-run",
+    "--message-format=json-render-diagnostics",
+    "--bench",
+    "experiment_basefold_n30"
+  ],
+  "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
+  "executable": "98de1bb6435065351232e821860ca8d861bbc121925ec2e4465395148f2a3b0c",
+  "flags": "-C target-cpu=native",
+  "lock_sha256": "f0b952742eda86b2e9bc955d848244c23f40127e0c450c153c541d5a75f9fd8e",
+  "sources_sha256": "48b4635a5ea063e8049b499b2532a096fcb49c32835cb0c12c645ac8bc247d72",
+  "virtual_limit_gib": 335
+}

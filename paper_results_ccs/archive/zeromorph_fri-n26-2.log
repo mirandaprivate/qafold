@@ -1,0 +1,48 @@
+RAYON_NUM_THREADS=32
+Measurement scope: Zeromorph-FRI native Commit and Open with serialized transcript verification.
+Cpus_allowed_list:	0-15,24-39
+Mems_allowed_list:	0-1
+60a9b4f1e000 interleave:0-1 file=/usr/bin/head mapped=2 active=0 N0=2 kernelpagesize_kB=4
+60a9b4f20000 interleave:0-1 file=/usr/bin/head mapped=6 active=0 N0=6 kernelpagesize_kB=4
+Virtual memory limit (KiB): 368940932; available (KiB): 377329540
+RAYON_NUM_THREADS: 32
+Running Zeromorph-FRI experiment sweep from 2^26 to 2^26 step 2
+bench_sweep pcs=zeromorph_fri log_min_size=26 log_max_size=26 log_step=2
+
+*************************************************************************
+========Running Zeromorph-FRI Experiment for witness size 2^26===
+*************************************************************************
+
+*************************************************************************
+========Zeromorph-FRI Experiment Results=================================
+PCS: zeromorph_fri
+Witness size: 2^26
+Total commit time: 43.327503 s
+Total open time: 228.648579 s
+Total proof size: 2175280 B (2124.296875 KB)
+Total verifier time: 0.005670 s
+========End Zeromorph-FRI Experiment Results=============================
+*************************************************************************
+	Command being timed: "/work/baselines/on-cores stdbuf -oL -eL /work/baselines/legacy-target/plonkish/release/deps/zeromorph_fri_experiment-85bb6dad6f571fbe --k 26"
+	User time (seconds): 3458.95
+	System time (seconds): 292.56
+	Percent of CPU this job got: 514%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 12:09.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 292159908
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 158456716
+	Voluntary context switches: 25541
+	Involuntary context switches: 12737
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 40
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

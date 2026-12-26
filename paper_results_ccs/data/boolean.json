@@ -1,0 +1,18 @@
+{
+  "build": [
+    "cargo",
+    "+nightly-2026-03-21",
+    "build",
+    "--release",
+    "--offline",
+    "--locked",
+    "--bin",
+    "boolean-pcs-16g"
+  ],
+  "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
+  "config_check": "whir CommitmentParams { security_bits: 100, log_inv_rate: 1, first_folding: 6, first_reduction: 4, folding: 4, query_grinding: 16, commitment_ood: false }, opening_bits=100.87833057148087\nFRI 100-bit API request = Err(SecurityLevelExceedsFieldCapacity { security_level: 100, max: 94 })\nfri BinaryPcsParams { log_inv_rate: 1, pow_bits: 0, security_level: 94 }, opening_bits=94.4439488976355\n",
+  "driver_sha256": "1b4f3b137a4d31ab744225b8c852a1dbb8655e5a3913b009e7bca7769f4fe063",
+  "executable": "5ab71d5b4f89fdec433c8e7cfa1cf6ec9421f1bf4cf1808e75a152e20ee85a63",
+  "flags": "-C target-cpu=native",
+  "lock_sha256": "51364aaa107999bb65ab53f67d66d3be3fe2eb1e0cae9f1622c17eb8b82affec"
+}
