@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
+blake3 = "=1.8.5"
+digest = "0.10"
 mat = { path = "../mat", features = ["std", "parallel", "r1cs"] }
 zktools = { path = "../plonkish/zktools" }
 

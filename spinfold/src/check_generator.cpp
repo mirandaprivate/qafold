@@ -24,9 +24,72 @@ size_t check_mle(const Info &info, const Advice &a, Pt x, Pt y, F v) {
     }
     return wire.size();
 }
+// Check all BLAKE3 chunk/parent flags, counters and lane positions
+// against the reference hasher without changing the PCS transcript.
+void check_hashes() {
+    Transcript rng;
+    constexpr size_t lanes = hash_batch;
+    Matrix rows(lanes * 64);
+    rng.draw("hash rows", rows.data(), rows.size() * sizeof(Stripe));
+    std::array<Digest, lanes> digests;
+    for (size_t bytes : {64, 128, 256, 512, 1024}) {
+        const auto *input = reinterpret_cast<const byte *>(rows.data());
+        hash_full_blocks(input, bytes, digests.data());
+        for (size_t i = 0; i < lanes; ++i)
+            check(digests[i] == hash(input + i * bytes, bytes), "batched digest");
+    }
+    hash_stripes(rows.data(), lanes, digests.data());
+    for (size_t i = 0; i < lanes; ++i) {
+        byte row[4096];
+        for (size_t j = 0; j < 64; ++j)
+            std::memcpy(row + j * 64, rows[j * lanes + i].b, 64);
+        check(digests[i] == hash(row, sizeof(row)), "batched packed digest");
+    }
+}
+
+// Compare both binary projections with literal row-by-row XORs. Shapes
+// include asymmetric unit bits to catch row, lane and byte reversals.
+void check_projections() {
+    constexpr size_t k = 32, stripes = 3;
+    Matrix packed(k * stripes);
+    V l(k), r(stripes * 512);
+    Transcript rng;
+    rng.draw("packed witnesses", packed.data(), packed.size() * sizeof(Stripe));
+    rng.draw("left weights", l.data(), l.size() * sizeof(F));
+    rng.draw("right weights", r.data(), r.size() * sizeof(F));
+    for (unsigned t = 0; t < 2; ++t) {
+        if (t) {
+            std::fill(packed.begin(), packed.end(), Stripe{});
+            for (size_t i = 0; i < packed.size(); ++i)
+                packed[i].b[(i * 11 + 5) % 64] = 1u << (i % 8);
+        }
+        V left(r.size()), right(k);
+        for (size_t j = 0; j < r.size(); ++j)
+            for (size_t i = 0; i < k; ++i)
+                if (packed[(j / 512) * k + i].b[(j % 512) / 8] & (1u << (j % 8))) {
+                    left[j] ^= l[i];
+                    right[i] ^= r[j];
+                }
+        check(bit_left(packed, k, l) == left, "packed left projection");
+        check(bit_right(packed, k, r) == right, "packed right projection");
+#if SPINFOLD_GFNI
+        for (size_t rows : {1, 7, 8, 9, 16, 29, 32}) {
+            Bytes opened(rows * 64 * stripes);
+            for (size_t i = 0; i < rows; ++i)
+                for (size_t j = 0; j < stripes; ++j)
+                    std::memcpy(opened.data() + (i * stripes + j) * 64, packed[j * k + i].b, 64);
+            check(packed_bits::sampled(opened, r) == V(right.begin(), right.begin() + rows),
+                  "GFNI sampled projections");
+        }
+        check(packed_bits::left(packed, k, l) == left, "GFNI left projection");
+        check(packed_bits::right(packed, k, r) == right, "GFNI right projection");
+#endif
+    }
+}
+
 void check_one(unsigned logk, unsigned reps) {
     Profile p(logk);
-    Profile smaller(logk == 23 ? 18u : std::max(14u, logk - 6));
+    Profile smaller(logk == 22 ? 18u : std::max(14u, logk - 6));
     Info info(p.k, smaller.k);
     Advice advice(info, smaller);
     const auto &f = advice.f;
@@ -91,6 +154,14 @@ void check_one(unsigned logk, unsigned reps) {
         Sparse sel{ix, sig};
         check(sel.apply(official) == dot(f.route(f.Ht(sel.dense(p.n)), true), br),
               "sparse selector");
+#if SPINFOLD_LANES
+        if (p.code.backend() == spin::Backend::Avx512) {
+            Adjoint shared;
+            check(shared.apply(f, sel) == p.transpose(sel.dense(p.n)), "shared Turbo adjoint");
+            check(shared.wh == f.Ht(sel.dense(p.n)), "shared H transpose");
+            check(shared.w == f.route(shared.wh, true), "shared packet permutation");
+        }
+#endif
         auto mle_bytes = check_mle(info, advice, x, y, g);
         std::cout << "{\"mle_reduction_bytes\":" << mle_bytes << ",\"log_k\":" << logk
                   << ",\"case\":" << h << ",\"all_outputs\":" << p.n
@@ -103,6 +174,8 @@ void check_one(unsigned logk, unsigned reps) {
 int main(int argc, char **argv) {
     try {
         spinfold::self_check_lanes();
+        spinfold::check_hashes();
+        spinfold::check_projections();
         check(argc >= 3, "usage: check_generator reps logK ...");
         for (int i = 2; i < argc; ++i)
             spinfold::check_one(std::stoul(argv[i]), std::stoul(argv[1]));

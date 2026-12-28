@@ -15,7 +15,7 @@ julia=$(command -v julia)
 python3 -B "$here/prepare.py" "$1"
 cd "$1"
 work=$(pwd)
-for d in native/src bf/src hf binary/{Castor,binary-hyperfold,upstream-flock,binius2,bolt-rs,boolean} lattice Gust classic; do
+for d in native/src bf/src hf binary/{binary-hyperfold,upstream-flock,binius2,bolt-rs,boolean} lattice Gust classic; do
     (cd "$d"; cargo "$nightly" fetch --locked)
 done
 for d in ReedWeave sift; do (cd "$d"; cargo +1.95.0 fetch --locked); done

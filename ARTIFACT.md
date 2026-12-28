@@ -1,8 +1,8 @@
-# Artifact evaluation guide
+# Evaluating SwitchFold
 
-## 1. Environment
+## Environment
 
-- Linux or WSL2, Python 3.10+, rustup, and a C/C++ build toolchain. Install
+- Linux or WSL2, Git, Python 3.10+, rustup, and a C/C++ build toolchain. Install
   GNU `time`, `util-linux` (`taskset`), and `numactl` for the paper hardware
   protocol.
 - The root toolchain pin is `nightly-2026-03-21`. Use Cargo with `--locked`.
@@ -17,171 +17,117 @@
 
 ```sh
 docker build -t qafold-artifact .
-docker run --rm qafold-artifact python3 -B paper_results_ccs/reproduce.py --out /tmp/ccs-results
+docker run --rm qafold-artifact python3 -B artifact/pcs_comparison/paper.py --out /tmp/ccs-results
 docker run --rm qafold-artifact python3 artifact/qafold_run.py smoke --output /tmp/qafold-smoke
 ```
 
 - The reference host has two Intel Xeon Gold 6342 CPUs, 48 physical cores,
-  and approximately 377 GiB RAM. Figure 2 uses 32 physical cores, 16 per
+  and approximately 377 GiB RAM. The main comparisons use 32 physical cores, 16 per
   socket, with interleaved NUMA memory. Choose a machine with sufficient
   RAM for the requested witness size and available cores for the affinity.
 
-## 2. Reviewer workflow
+## Replay
 
-Run these commands from the repository root.
-
-### Reproduce the recorded figure and tables
+Activate a Python environment with `python3 -m pip install -r artifact/requirements.txt`.
+Keep Python assertions enabled. From the repository root run
 
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install -r artifact/requirements.txt
-python3 -B paper_results_ccs/reproduce.py --out /tmp/switchfold-results
+python3 -B artifact/pcs_comparison/build.py --check
+python3 -B artifact/pcs_comparison/paper.py --out /tmp/switchfold-paper
+(cd /tmp/switchfold-paper && sha256sum -c SHA256SUMS)
 ```
 
-The [CCS experiment guide](paper_results_ccs/README.md) distinguishes
-target-size measurements, partial timers and extrapolations. The replay
-verifies the raw records and regenerates the CSVs, comparison, figure and
-TeX inputs. Run its consistency tests with the command below.
+The first command checks source fingerprints, process records, proof
+acceptance where recorded, and the generated comparison. The second
+repeats the checks and produces all manuscript inputs in a fresh directory.
+
+| Output | Use |
+| --- | --- |
+| `fig/pcs-m127.pdf` and `.png` | Figure 2 |
+| `table-controls.tex` | M127 timing breakdown |
+| `table-spinfold.tex` | Direct and recursive generator checks |
+| `table-m127.tex` | Complete comparison and measurement notes |
+| `table-estimates.tex` | Extrapolation checks |
+| `experiment-values.tex` | Text and SPINFold layout table |
+| `fig/source/csv/` | Comparison, trials, plot data and supporting checks |
+
+The [comparison](artifact/pcs_comparison/README.md) lists times in seconds,
+verifier times in milliseconds and openings in MiB. Independent claim
+evaluation is excluded. We add Commit and Open before taking medians.
+The opening includes finalization and omits the initial commitment unless
+the table notes a different interface. The [baseline notes](paper_results_ccs/BASELINES.md)
+identify single-thread runs, smaller measured inputs and partial checks.
+
+## Check the implementations
 
 ```sh
-python3 -B paper_results_ccs/test_replay.py
-```
-
-For the complete fresh measurements, read the hardware and compiler
-requirements first. The command fetches pinned third-party sources and
-uses a new Linux directory. Archived and published data stay fixed.
-
-```sh
-bash paper_results_ccs/remeasure.sh /tmp/switchfold-new
-```
-
-To create a review copy from the source manifest and the CCS evidence
-without Git history, run
-
-```sh
-python3 -B paper_results_ccs/prepare_review.py /tmp/switchfold-review
-```
-
-Inspect the copy before sharing. Exporting a directory does not publish it.
-
-### Verify a small complete QAFold instance
-
-```sh
-python3 artifact/qafold_run.py smoke --output /tmp/qafold-smoke
-```
-
-The command builds the current source with the pinned dependency graph and
-runs the native Mersenne-127 merged benchmark at N = 2^14, t = 64, rate 1/2,
-and a 100-bit proximity-query target using two workers. The run receipt,
-binary hash, logs, and parsed metrics are recorded in the output directory.
-An accepted verification of the deserialized canonical proof and a zero exit
-code are required.
-
-For the full QAFold unit test suite (default parallel and single-threaded
-`std` builds):
-
-```sh
-RAYON_NUM_THREADS=2 cargo test --locked -p brakefold --lib qafold -- --test-threads=1
-cargo test --locked --no-default-features --features std -p brakefold --lib qafold -- --test-threads=1
-```
-
-### Verify SPINFold or run the generator checks
-
-```sh
+cargo test --locked --lib -p brakefold -p fsproof
+python3 -B artifact/qafold_run.py smoke --output /tmp/qafold-smoke
 cargo bench --locked --manifest-path spinfold/Cargo.toml
 cargo bench --locked --manifest-path spinfold/Cargo.toml -- generator
+(cd binary-qafold && python3 -B prepare.py && cargo test --release --locked)
 ```
 
-The first command checks one complete opening, a deterministic test vector
-and rejection of altered inputs. The second compares generator evaluations
-and the four table claims with the public encoder. See the
-[SPINFold guide](spinfold/README.md) for dependencies. Append
-`-- full` to the first command for K = 2²³, `-- direct` for the same
-codes and a linear verifier, `-- k24` for K = 2²⁴, or `-- matched`
-for the same first commitment as Turbo SPIN-Brakedown. Allow 110 GiB
-available memory for any of these 16 GiB inputs. The smaller
-`-- matched-check` compares the two commitment paths with 5 GiB free.
-The first build downloads pinned sources if the cache is empty.
-
-### Remeasure QAFold alone at width 64
-
-For one trial with the default configuration and no affinity controls, use
+The QAFold check verifies a complete opening at 2¹⁴ elements. The SPINFold
+checks exercise proof verification, malformed proofs and the generator
+maps. Binary-QAFold's preparation command materializes the pinned Castor
+library. To test that modified records are rejected, run
 
 ```sh
-RAYON_NUM_THREADS=32 RUSTFLAGS='-C target-cpu=native' cargo bench --locked -p brakefold --bench experiment_qafold_short_nonacc
+for suite in paper_results_ccs artifact/{aligned_baselines,commit_optimization,quasar_optimization}
+do
+    python3 -B "$suite/test_replay.py"
+done
 ```
 
-For three trials with a topology check, explicit placement and receipts, use
+## Remeasure
+
+Use a Linux host with the reference CPU layout and NUMA permissions.
+Run one suite at a time. The paired drivers pin 32 workers to CPUs 0–15
+and 24–39 and reserve CPU 16 for observation. They check available
+memory before each process. Plan for at least 154 GiB free. The M127
+commitment and packed-bit builds use AVX-512 IFMA. The packed-bit suite
+also requires VBMI, GFNI and VPCLMULQDQ.
 
 ```sh
-python3 artifact/qafold_run.py paper --dry-run --output /tmp/qafold-plan
-python3 artifact/qafold_run.py paper --output /tmp/qafold-paper \
-  --cpus 0-15,24-39 --numa-nodes 0,1
+cargo bench --locked --manifest-path artifact/quasar_optimization/Cargo.toml -- full
+cargo bench --locked --manifest-path artifact/commit_optimization/Cargo.toml -- full
+cargo bench --locked --manifest-path artifact/aligned_baselines/Cargo.toml -- full
 ```
 
-The paper profile runs only N = 2^30. Each trial times one verification
-after deserialization. The CPU and NUMA lists above match the reference host.
-Use the corresponding physical cores and memory nodes on another machine.
-A single instance already occupies 16 GiB before encoding. See the
-[process records](paper_results_ccs/generated/processes.csv) for sampled
-peak resident memory and allow additional headroom. Use a new directory
-for each run. The standalone driver has no excluded warmup and uses the
-native deterministic workload. The full suite adds a warmup, matches
-inputs across local implementations and rotates the test order.
+Each driver writes its own work directory. Use `-- build` in place of
+`-- full` for compilation only. The studies discard one warmup per
+configuration and retain six timed trials. The main QAFold row comes from
+the Quasar pair. The separate shared-kernel experiment supplies the
+Ligero-QA row and the QAFold Commit control in the text.
 
-## 3. Measurement and source policy
+For the Castor comparison use the [binary driver](binary-qafold/README.md).
+After `prepare.py` on the reference host, run
 
-QAFold's prover time includes commitment and merged opening with Decide.
-Setup and witness generation are excluded by the benchmark; serialization
-and parsing are measured separately. Proof size uses canonical serialized
-bytes, divided by 2^20 for MiB. Report the median of the three same-trial
-total prover times. The 100-bit proximity-query target is one component of
-the security budget.
+```sh
+cd binary-qafold
+taskset -c 0-15,24-39 numactl --interleave=0,1 cargo bench --locked --bench compare -- --m 30 --threads 32 --pairs 6 > fresh.csv 2> fresh.log
+python3 -B summarize.py fresh.csv
+```
 
-For SPINFold the timed prover writes the opening bytes. The verifier
-reads them and checks every claim. The 32-byte initial commitment and
-the fixed public table roots are separate. Reusable preprocessing,
-workspace allocation and independent claim evaluation are excluded.
-The [paired measurements](paper_results_ccs/generated/spinfold-results.md)
-also report timing with the claim and the cost of the generator checks.
-At K = 2²³, each of 32 threads encodes one group of 512 messages.
-The published distance theorem covers the K = 2²⁴ control and both
-shorter codes. It omits 2²³. The sampling estimate for the main
-experiment assumes sufficient distance. The ensemble result does not
-certify particular seeds.
+For third-party measurements and the layout and generator studies see
+[paper_results_ccs](paper_results_ccs/README.md). That suite requires
+additional toolchains and up to 356 GiB of available memory. The logs
+marked `archive` and published reference numbers are replayed from the
+supplied files.
 
-The CCS QAFold runs use the current hash suite and transcript order.
+## Review copy and licensing
 
-- The current native short-field implementation uses BLAKE3 throughout
-  (Merkle commitments, transcript challenges, row sampling, parameter/setup
-  digests, and QA generator derivation) and binds each round's next carry
-  root (or terminal vector digest at the base level) into the transcript
-  **before** deriving the row-selection challenge. This closes the
-  commit-before-query requirement across merged (`ShortQaNonaccPC`),
-  separate (`ShortQaFoldPC::prove_decide`), and legacy generic (`QaFoldPC`)
-  implementations. Native proof tags are `QFSHORT4`, `QFSDCID4`, and
-  `QFSNACC4`.
-- The `artifact/qafold_run.py paper` command measures the current
-  implementation with 32 workers. The CCS replay keeps the archived
-  comparison records separate from new timings.
-
-Functional acceptance, commit-before-query binding-order, and tamper-rejection
-unit tests exercise the native and generic implementations. They give no
-independent security guarantee.
-
-## 4. Repository organization and third-party notices
-
-The repository includes the local SwitchFold, QAFold, SPINFold and BrakeFold sources and
-all data for offline replay. Building from scratch requires Cargo downloads.
-Remeasuring external implementations also fetches third-party repositories. See [MANIFEST.md](MANIFEST.md) for the full
-directory and paper-section map.
+Run `python3 -B paper_results_ccs/prepare_review.py /tmp/switchfold-review`
+from the repository root to copy the listed sources and evidence into
+a new directory. The copy excludes Git metadata, dependency caches and
+build outputs. Run the replay from that directory to verify the copy.
 
 Third-party licensing and attribution notices are preserved alongside their
 components (`LICENSE_MIT`, `poly-commit/LICENSE-*`, `plonkish/LICENSE`,
 `plonkish/UPSTREAM.md`, `whir/LICENSE-*`, `whir/UPSTREAM.md`). Because no
 redistribution license was established for upstream DeepFold, its source is
-omitted from this repository; an optional external comparison scaffold is
+omitted from this repository. An optional external comparison scaffold is
 provided under [artifact/optional-deepfold/](artifact/optional-deepfold/README.md).
 
 Cite the paper title from [README.md](README.md) when using this artifact.

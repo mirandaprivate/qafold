@@ -99,6 +99,9 @@ impl<B: ShortBaseField> ShortQaFoldParameters<B> {
 
 /// Prover state retained after committing to the top codeword.
 pub struct ShortQaFoldCommitmentCache<B: ShortBaseField> {
+    // When present, this is the original column-major message and
+    // encoded_entries contains only the row-major parity half.
+    systematic_columns: Option<Vec<B>>,
     encoded_entries: Vec<B>,
     n_ext_rows: usize,
     n_cols: usize,
@@ -478,6 +481,7 @@ impl<B: ShortBaseField> ShortQaFoldPC<B> {
         Ok((
             commitment,
             ShortQaFoldCommitmentCache {
+                systematic_columns: None,
                 encoded_entries,
                 n_ext_rows,
                 n_cols,
@@ -538,21 +542,14 @@ impl<B: ShortBaseField> ShortQaFoldPC<B> {
         let top_cols = pp.sequence.base_columns()?;
         if cache.n_ext_rows != top_code.codeword_len()?
             || cache.n_cols != top_cols
-            || cache.encoded_entries.len() != cache.n_ext_rows * top_cols
+            || !cache.valid_top(top_rows, top_cols)
         {
             return Err(Error::EncodingError);
         }
         let col_log = top_cols.ilog2() as usize;
         let col_weights = tensor_weights(&point[..col_log]);
         let row_weights = tensor_weights(&point[col_log..]);
-        let opening_vector = base_systematic_row_projection_with_layout::<B>(
-            &cache.encoded_entries,
-            cache.n_ext_rows,
-            top_rows,
-            top_cols,
-            &row_weights,
-            cache.row_major,
-        )?;
+        let opening_vector = cache.project_systematic(top_rows, top_cols, &row_weights, true)?;
         let claimed_value = inner_product(&opening_vector, &col_weights)?;
 
         let mut transcript = ShortTranscriptWriter::<B>::new();
@@ -925,10 +922,19 @@ impl Blake3MerkleTree {
         while levels.last().map(Vec::len).unwrap_or_default() > 1 {
             let children = levels.last().ok_or(Error::HashingError)?;
             #[cfg(feature = "parallel")]
-            let parents = children
-                .par_chunks_exact(2)
-                .map(|pair| hash_inner(&pair[0], &pair[1]))
-                .collect::<Vec<_>>();
+            let parents = if children.len() >= 2 * batch_hash::LANES
+                && blake3::platform::Platform::detect().simd_degree() >= 4
+            {
+                // Levels are powers of two, so every batch is complete.
+                let batches = children.par_chunks_exact(2 * batch_hash::LANES);
+                let mut digests = crate::qafold_row_major::buffer_with_capacity(batches.len());
+                batches.map(batch_hash::parents).collect_into_vec(&mut digests);
+                digests.into_flattened()
+            } else {
+                children.par_chunks_exact(2)
+                    .map(|pair| hash_inner(&pair[0], &pair[1]))
+                    .collect::<Vec<_>>()
+            };
             #[cfg(not(feature = "parallel"))]
             let parents = children
                 .chunks_exact(2)
@@ -1083,7 +1089,7 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
     let n_cols = cache.n_cols;
     let col_log = n_cols.ilog2() as usize;
     if cache.n_ext_rows != code.codeword_len()?
-        || cache.encoded_entries.len() != cache.n_ext_rows * n_cols
+        || !cache.valid_top(n_rows, n_cols)
         || point.len() != col_log + n_rows.ilog2() as usize
         || opening_vector.len() != n_cols
         || cache.tree.root() != root
@@ -1099,14 +1105,7 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
         .collect::<Result<Vec<_>, _>>()?;
     let freivalds_value = inner_product(&opening_vector, &freivalds)?;
     let fold_started = std::env::var_os("QA_OPEN_TIMING").map(|_| std::time::Instant::now());
-    let folded = base_systematic_fold_with_layout::<B>(
-        &cache.encoded_entries,
-        cache.n_ext_rows,
-        n_rows,
-        n_cols,
-        &freivalds,
-        cache.row_major,
-    )?;
+    let folded = cache.project_systematic(n_rows, n_cols, &freivalds, false)?;
     if let Some(started) = fold_started {
         eprintln!(
             "[qa-open] detail=top_systematic_fold rows={n_rows} cols={n_cols} seconds={:.6}",
@@ -1131,7 +1130,9 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
             query_seed,
         )?)
     };
+    let mut cache = cache;
     let (rows, sampled_values, unused_entries) = if all_rows {
+        cache.prepare_all_rows();
         #[cfg(feature = "parallel")]
         let sampled_values = (0..cache.n_ext_rows)
             .into_par_iter()
@@ -1178,13 +1179,7 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
                 .par_iter()
                 .map(|&row| {
                     Ok(ShortQaBaseRowQuery {
-                        row: base_encoded_row_with_layout(
-                            &cache.encoded_entries,
-                            cache.n_ext_rows,
-                            n_cols,
-                            row,
-                            cache.row_major,
-                        ),
+                        row: cache.read_top_row(row),
                         path: cache.tree.path(row)?,
                     })
                 })
@@ -1197,13 +1192,7 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
                 .iter()
                 .map(|&row| {
                     Ok(ShortQaBaseRowQuery {
-                        row: base_encoded_row_with_layout(
-                            &cache.encoded_entries,
-                            cache.n_ext_rows,
-                            n_cols,
-                            row,
-                            cache.row_major,
-                        ),
+                        row: cache.read_top_row(row),
                         path: cache.tree.path(row)?,
                     })
                 })
@@ -1228,7 +1217,7 @@ fn prove_base_round_with_next_layer<B: ShortBaseField, T>(
         })
         && std::env::var("QA_OPEN_RELEASE_OVERLAP").as_deref() != Ok("0");
     let (terminal_vector, reduction) = reduce_while_releasing_cache(
-        (unused_entries, cache.tree),
+        (unused_entries, cache.systematic_columns, cache.tree),
         overlap_release,
         || prove_round_reductions::<B>(
             code,
@@ -1503,17 +1492,9 @@ fn prove_round_reductions<B: ShortBaseField>(
     let selection_weights = tensor_weights_prefix(&selection_point, selected_rows.len())?;
     let selected_value = inner_product(&selection_weights, sampled_values)?;
     let projection_started = std::env::var_os("QA_OPEN_TIMING").map(|_| std::time::Instant::now());
-    let mut pi_left = vec![B::Extension::zero(); n_ext_rows];
-    for (row, &weight) in selected_rows.iter().zip(&selection_weights) {
-        let target = pi_left
-            .get_mut(row)
-            .ok_or(Error::InvalidNumberOfVariables)?;
-        *target += weight;
-    }
-    let mut combined_left = code.generator_left_projection_extension(&pi_left)?;
-    // Generator LiteBullet below retains the sparse query list instead of this
-    // dense zero-padded vector. Its proof messages are exactly the same.
-    drop(pi_left);
+    let mut combined_left = code.project_selected_rows(
+        selected_rows.iter().zip(selection_weights.iter().copied()),
+    )?;
     if let Some(started) = projection_started {
         eprintln!("[qa-open] detail=generator_left_projection rows={n_rows} seconds={:.6}", started.elapsed().as_secs_f64());
     }
@@ -2394,10 +2375,14 @@ impl<'a, B: ShortBaseField> ShortTranscriptReader<'a, B> {
 }
 
 pub(crate) fn absorb_framed(hasher: &mut blake3::Hasher, label: &[u8], bytes: &[u8]) {
-    hasher.update(&(label.len() as u64).to_le_bytes());
-    hasher.update(label);
-    hasher.update(&(bytes.len() as u64).to_le_bytes());
-    hasher.update(bytes);
+    emit_frame(label, bytes, |part| { hasher.update(part); });
+}
+
+fn emit_frame(label: &[u8], bytes: &[u8], mut write: impl FnMut(&[u8])) {
+    write(&(label.len() as u64).to_le_bytes());
+    write(label);
+    write(&(bytes.len() as u64).to_le_bytes());
+    write(bytes);
 }
 
 fn derive_digest(
@@ -2760,6 +2745,13 @@ pub(crate) fn hash_base_rows_into<B: ShortBaseField>(
     if leaves.len().checked_mul(n_cols) != Some(row_major.len()) {
         return Err(Error::EncodingError);
     }
+    #[cfg(feature = "parallel")]
+    if n_cols == 64 && B::CANONICAL_BYTES == 16 && leaves.len() >= batch_hash::LANES
+        && leaves.len() % batch_hash::LANES == 0
+        && blake3::platform::Platform::detect().simd_degree() >= 4
+    {
+        return batch_hash::base_rows(row_major, leaves);
+    }
     hash_canonical_rows_into(
         merkle_row_hasher(LEAF_BASE_DOMAIN, n_cols), n_cols, B::CANONICAL_BYTES,
         leaves, |row, column, bytes| row_major[row * n_cols + column].write_canonical_bytes(bytes),
@@ -3052,17 +3044,7 @@ fn inner_product<E: ShortFieldElement>(left: &[E], right: &[E]) -> Result<E, Err
 }
 
 fn tensor_weights<E: ShortFieldElement>(point: &[E]) -> Vec<E> {
-    let mut weights = vec![E::one()];
-    for challenge in point {
-        let old_len = weights.len();
-        let mut next = Vec::with_capacity(old_len * 2);
-        for weight in weights {
-            next.push(weight);
-            next.push(weight * *challenge);
-        }
-        weights = next;
-    }
-    weights
+    crate::qafold_short::short_tensor_weights(point)
 }
 
 fn tensor_weights_prefix<E: ShortFieldElement>(
@@ -4210,6 +4192,10 @@ mod tests {
         assert!(pc.commit_owned(&changed_sequence, witness).is_err());
     }
 }
+
+#[cfg(feature = "parallel")]
+#[path = "batch_hash.rs"]
+mod batch_hash;
 
 #[path = "row_commit.rs"]
 mod row_commit;

@@ -1,34 +1,4 @@
 {
-  "blaze-n20-1.log": {
-    "clean_sha256": "ac19d17ddfc824880619f3429dc16c4ef8c54bd1b8bf62def8038f58872262f8",
-    "input_sha256": "8733b1709e91971a6e5531848d7831dd2217f0e32443f8c41fa38970e0aafe61",
-    "source": "raw/external-recovery/legacy-external/blaze/n20-1.log"
-  },
-  "blaze-n20-2.log": {
-    "clean_sha256": "739333dfcc0ea9e9eeff17539c6b5df4076a4667a0e923e7d8207779429d5d21",
-    "input_sha256": "1418dac920ebf988205e04a0c281d612b99f6fb92933cd628395ca4eba28642d",
-    "source": "raw/external-recovery/legacy-external/blaze/n20-2.log"
-  },
-  "blaze-n20-3.log": {
-    "clean_sha256": "4958111210d382039f067b3d8728159e6ce0b2a33be095b758a9cd5e1ab5b445",
-    "input_sha256": "6116f194cc89c920a1ae221a52c109fccd980ce76e6e3ebec6396efeb562029f",
-    "source": "raw/external-recovery/legacy-external/blaze/n20-3.log"
-  },
-  "blaze-n22-1.log": {
-    "clean_sha256": "4974b0a203b831cc0f0a8702321446ae4cac8582bb4355e0785678146a29f6cb",
-    "input_sha256": "b99247d63d826169c3beb66456898bbbee2b029e66a41eb6af9334d0e6a41f73",
-    "source": "raw/external-recovery/legacy-external/blaze/n22-1.log"
-  },
-  "blaze-n22-2.log": {
-    "clean_sha256": "53b9df223ae23121587a923a1958da6c9760dffc0b91be82be659eafbd473f43",
-    "input_sha256": "b42669cf61672c6a16503fbf0c1db849462d4f56de3a7e0179f28d7aa9440223",
-    "source": "raw/external-recovery/legacy-external/blaze/n22-2.log"
-  },
-  "blaze-n22-3.log": {
-    "clean_sha256": "f22be5a3db5d2d8dad7484c0f014e3a6eca1d0e0b05b1ac59fbae84946283a67",
-    "input_sha256": "57d8486f6d7e28625887a3014f3350ab16d4200ad1d27322e2dbe4ad1884e472",
-    "source": "raw/external-recovery/legacy-external/blaze/n22-3.log"
-  },
   "blaze-n24-1.log": {
     "clean_sha256": "8bbac837197df66b9cbe01a690b3bf58b19a6515429a9948e65584816f311c85",
     "input_sha256": "dd399427d15447e029c768b0f4060b479bad1cb4cae83f2dccdd1a6dedc2488f",
@@ -75,22 +45,25 @@
     "source": "raw/external-recovery/legacy-external/blaze/n28-3.log"
   },
   "brakingbase-sweep-1.log": {
-    "clean_sha256": "7946bd3a5eaf856bd47f10068aa98a14914434587f6f330466e6e194aa70d6a8",
+    "clean_sha256": "ddb70e398665d708724411c1772a5a530af2b5344209bace3bcda40a3991721b",
+    "excerpt": "Retained the 2^22, 2^24 and 2^26 measurement blocks.",
     "input_sha256": "fb77de894bd1ff71207cd33ebc7b774637c5934ecebcac567b45dcde1bc793d1",
     "source": "raw/external-recovery/legacy-external/brakingbase/sweep-1.log"
   },
   "brakingbase-sweep-2.log": {
-    "clean_sha256": "7f5dd221ec7d9f25d9730c50eb7157466dd0bdb21c39f21992bfa133e8d64308",
+    "clean_sha256": "f58bd3c8c4227e9072b304167acbe064f3d41b814cf2c3ce1cb90380a592d5f8",
+    "excerpt": "Retained the 2^22, 2^24 and 2^26 measurement blocks.",
     "input_sha256": "0cb8797bd77b7b7c7c0772d03371625eee85d9a84f27ac6b89e13e7d390349a5",
     "source": "raw/external-recovery/legacy-external/brakingbase/sweep-2.log"
   },
   "brakingbase-sweep-3.log": {
-    "clean_sha256": "71586bb841c3dd0cfc7de399edd1872692e57f88660307298aefc1491e744dc2",
+    "clean_sha256": "014e2f882c9559e2d3741c667d0284d5d0d0a706d507f69e7a2189700ee808ed",
+    "excerpt": "Retained the 2^22, 2^24 and 2^26 measurement blocks.",
     "input_sha256": "ff88ea056a4e5776a746a8a5cb5d3a50bb74c154684d92dc771b47a7103e4d36",
     "source": "raw/external-recovery/legacy-external/brakingbase/sweep-3.log"
   },
   "collect_external.py": {
-    "clean_sha256": "258dbbffb0e5540d5c44e09b669f950afb7a5f631f14c162b3940926433246fd",
+    "clean_sha256": "3304431eb64c3b613e65023e1e85755ecff3aaf3eb869dda7133970ba5007360",
     "input_sha256": "009bc8baa1c3c000127f57d1feb69672e6b15f55330546c2242f9a48dcb900cc",
     "source": "scripts/collect_external.py"
   },
@@ -98,36 +71,6 @@
     "clean_sha256": "e3c997377f33cf3378cf9ed789e9ad107fff8bc3c0d19fe4765005d9fed295eb",
     "input_sha256": "f5d84404af4195683ed60c1c397b8a1bd09b8a3364937561982bf8ca1fb7ce2e",
     "source": "scripts/collect_legacy_native.py"
-  },
-  "deepfold-n20-1.log": {
-    "clean_sha256": "4ae40dba3d20fd089e826888ae51acb6fe8528357fda7025e0ad9c94d28f38c8",
-    "input_sha256": "8240030f6ef20702fa557ac60b633247b668caf4da6efa6c0e888a0659139d81",
-    "source": "raw/external-recovery/legacy-external/deepfold/n20-1.log"
-  },
-  "deepfold-n20-2.log": {
-    "clean_sha256": "2f1788083dd12a203cdb6a546e1a0749b6fc8131e136a24ad54f8ecd630cf872",
-    "input_sha256": "88a924e9e201703339cb23cb0d3d8d536f7fa66c082d4e4579c44d44206277f1",
-    "source": "raw/external-recovery/legacy-external/deepfold/n20-2.log"
-  },
-  "deepfold-n20-3.log": {
-    "clean_sha256": "8a31ca7efd9d8167207fdb7b7f34c81c9e9354f28b5bb27a305e0debaec6a6c6",
-    "input_sha256": "144e8fd8f98601350fdd3f7f8eb84eaefedf9cc59644e1cf68e2fa9d89653b57",
-    "source": "raw/external-recovery/legacy-external/deepfold/n20-3.log"
-  },
-  "deepfold-n22-1.log": {
-    "clean_sha256": "48ae0720770f0fdf76f7165cc765c1f6f3bba75db3489f9016530fd5d2a58e28",
-    "input_sha256": "1357f90f74171d425b6080ef368d0abd8663098bade5440b3180d37358ae8987",
-    "source": "raw/external-recovery/legacy-external/deepfold/n22-1.log"
-  },
-  "deepfold-n22-2.log": {
-    "clean_sha256": "7abcd7bfdbeb0618b0588be6a29a36b039814f6777f98d152f8cd446106d2533",
-    "input_sha256": "e326774840f016f10f19ee6f1f3292af669033ce9eb73353450eb9eca4ec7f19",
-    "source": "raw/external-recovery/legacy-external/deepfold/n22-2.log"
-  },
-  "deepfold-n22-3.log": {
-    "clean_sha256": "a56a4196f821668cbffc30017a14d57414e1f1d678c17f1e34fd06dd9d1ce1ec",
-    "input_sha256": "9485e984dcf099eecb05faadfdaefac228f8df2edb3d509b1fe9dd5465234001",
-    "source": "raw/external-recovery/legacy-external/deepfold/n22-3.log"
   },
   "deepfold-n24-1.log": {
     "clean_sha256": "e2a2921bc95eb09ccee2dd355a0cb314fe82e5a5f25532297b652c4322054a87",
@@ -243,21 +186,6 @@
     "clean_sha256": "1d4bb9c729a4d67c15990e01f383ce0b2af43e3df11e72ba0a04151c8cfd3e9a",
     "input_sha256": "5168d3d684109e0d2f4b065fd4c52ae3c2310bda976b0d0bf660845f9c668e3e",
     "source": "raw/external-recovery/legacy-external/whir/n30-3.log"
-  },
-  "zeromorph_fri-n20-1.log": {
-    "clean_sha256": "f9058747771ec2d2562cef63036e9a546687ace95e6188df958dbcf35b298126",
-    "input_sha256": "dc3254462ae22abb16ac4d348128c0f15c1ecbf2cdc0ccc0161b953e2b419737",
-    "source": "raw/external-recovery/legacy-external/zeromorph_fri/n20-1.log"
-  },
-  "zeromorph_fri-n20-2.log": {
-    "clean_sha256": "634213b24c4211314cfe487d7c460ae405591f3f7d9cac66d9a2051fa23d6383",
-    "input_sha256": "d200d0b2402832dc9130bf2f48142ff33630a4a1dd0317ef7e75361cbcdcdf9e",
-    "source": "raw/external-recovery/legacy-external/zeromorph_fri/n20-2.log"
-  },
-  "zeromorph_fri-n20-3.log": {
-    "clean_sha256": "fea789e02b2ead35896c82d8f5ab01088a380f060d132f03c1f04aa6aa4f3ef4",
-    "input_sha256": "e190204ea542c960b362507d430202c76f11c3dbfb3a9427d6fe6286c728e356",
-    "source": "raw/external-recovery/legacy-external/zeromorph_fri/n20-3.log"
   },
   "zeromorph_fri-n22-1.log": {
     "clean_sha256": "f997b200fc363bba52ef2ee2c22a57704428b0fa06d071afbc5f9487bf5e0229",

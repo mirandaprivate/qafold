@@ -1,0 +1,26 @@
+Quasar benchmark: threads=32, sizes=2^30..2^30, step=1, rows=256, QA index=2, security_bits=100, BaseFold queries=249
+quasar_backend=panels_avx512ifma
+basefold_backend=standard_encoding
+basefold_merkle=inline_batched basefold_rounds=parallel basefold_verify=standard
+hash_suite=blake3 outer=blake3 selector=blake3 transcript=blake3 basefold=blake3 table=blake3-xof64
+basefold_log_rate=1 precomputed=false
+claim_prepare_s=0.508482043
+monomial_claim=8daa81cf5cafacab2d69fbc2fb14d875
+actual_rayon_workers=32
+verified=true commitment_root=de0a4fb8cb4c3604461b70426a8167aaf5a9a585ba32839128764834c520be0f
+wire_root=23bce188063ceb79555474d96b18c0c04661da1bedaeb0b5acc807f4f0943894 wire_blake3=afcfdc32bc8126ff14dd3e021b2d6157bca081a02fc1e3e68f704e7a1c928590 bytes=10418280
+
+Quasar experiment for 2^30
+matrix shape: 256 x 4194304
+QA encoded columns: 8388608
+QA relative distance: 0.405714994634
+QA column queries: 492
+BaseFold queries: 249
+setup time: 5.927219 s
+commit time: 2.463141 s
+open time: 29.897147 s
+commitment size: 40 bytes
+proof size: 10418280 bytes
+median verifier time: 0.029337 s
+peak memory: 35916.27 MiB
+QUASAR_CSV,$2^{30}$,1073741824,2.463141129,29.897146899,10174.101562,29.336788,measured_end_to_end,0.405714994634,492,256,4194304,8388608,249,5.927219,35916.27,mersenne127,32,100,2,0,1,1

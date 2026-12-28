@@ -1,0 +1,246 @@
+{
+  "tag": "quasar-5",
+  "argv": [
+    "bin/quasar"
+  ],
+  "env": {
+    "RAYON_NUM_THREADS": "32",
+    "OMP_NUM_THREADS": "32",
+    "OMP_DYNAMIC": "FALSE",
+    "LC_ALL": "C",
+    "BASEFOLD_BASECODE_ROUNDS": "2",
+    "BASEFOLD_LOG_RATE": "1",
+    "BASEFOLD_RS_BASECODE": "true",
+    "LOG_MAX_SIZE": "30",
+    "LOG_MIN_SIZE": "30",
+    "LOG_STEP": "1",
+    "LOG_WITNESS": "30",
+    "QUASAR_BASEFOLD_QUERIES": "249",
+    "QUASAR_FAST_PROVER": "0",
+    "QUASAR_INDEX": "2",
+    "QUASAR_ROWS": "256",
+    "QUASAR_SECURITY_BITS": "100",
+    "QUASAR_VERIFY_BATCH_SIZE": "1",
+    "QUASAR_VERIFY_SAMPLES": "1",
+    "QUASAR_VERIFY_WARMUPS": "0",
+    "OMP_WAIT_POLICY": "PASSIVE"
+  },
+  "started": "2026-12-27T18:08:47.328350+00:00",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "cores": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      0,
+      3
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      5
+    ],
+    [
+      0,
+      6
+    ],
+    [
+      0,
+      7
+    ],
+    [
+      0,
+      8
+    ],
+    [
+      0,
+      9
+    ],
+    [
+      0,
+      10
+    ],
+    [
+      0,
+      11
+    ],
+    [
+      0,
+      12
+    ],
+    [
+      0,
+      13
+    ],
+    [
+      0,
+      14
+    ],
+    [
+      0,
+      15
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      1,
+      6
+    ],
+    [
+      1,
+      7
+    ],
+    [
+      1,
+      8
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      1,
+      10
+    ],
+    [
+      1,
+      11
+    ],
+    [
+      1,
+      12
+    ],
+    [
+      1,
+      13
+    ],
+    [
+      1,
+      14
+    ],
+    [
+      1,
+      15
+    ]
+  ],
+  "cpu_observer": 16,
+  "max_mib_before": 374467,
+  "binary_sha256": "291d7a86a1e8ea7b83d25cc8c9b1430f5aa3b8c66323e4dc8dcbb4993ecb635d",
+  "hz": 100,
+  "limit_address_space_gib": 144.0,
+  "sample_interval_s": 0.25,
+  "exit": 0,
+  "ended": "2026-12-27T18:09:27.558753+00:00",
+  "wall_s": 40.1155466879718,
+  "user_s": 215.96720000000005,
+  "system_s": 30.83901400000002,
+  "interleaved": true,
+  "masks": [
+    [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ]
+  ],
+  "peak_tasks": 33,
+  "peak_active": 33,
+  "sampled_peak_kib": 36775276,
+  "log_sha256": "fb347e8e2e02851610c8eeb86b232c318912d00a146f01907de38317b7b43a63",
+  "cpu_sha256": "74e1abefebc2eb9486a20aba1f73924d8a3723467453ac21c3781162589e2be0"
+}

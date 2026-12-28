@@ -1,0 +1,83 @@
+Quasar benchmark: threads=32, sizes=2^30..2^30, step=1, rows=256, QA index=2, security_bits=100, BaseFold queries=249
+[quasar] section=bf_encode stage=reverse seconds=0.034051103
+[quasar] section=bf_encode stage=interpolate seconds=0.191420995
+[quasar] section=bf_encode stage=encode seconds=5.388358738
+[quasar] section=bf_commit stage=encode seconds=5.619885514
+[quasar] section=bf_commit stage=merkle seconds=0.061299312
+quasar_backend=panels_avx512ifma
+basefold_backend=standard_encoding
+basefold_merkle=inline_batched basefold_rounds=parallel basefold_verify=standard
+hash_suite=blake3 outer=blake3 selector=blake3 transcript=blake3 basefold=blake3 table=blake3-xof64
+basefold_log_rate=1 precomputed=false
+claim_prepare_s=0.509086498
+monomial_claim=8daa81cf5cafacab2d69fbc2fb14d875
+actual_rayon_workers=32
+[quasar] section=packed stage=encode_and_leaves seconds=2.394962870
+[quasar] section=packed stage=upper_tree seconds=0.038626407
+[quasar] section=opening stage=project seconds=0.194562240
+[quasar] section=opening stage=check_value seconds=0.001228748
+[quasar] section=opening stage=encode_vp seconds=0.047258678
+[quasar] section=bf_encode stage=reverse seconds=0.035897862
+[quasar] section=bf_encode stage=interpolate seconds=0.126945631
+[quasar] section=bf_encode stage=encode seconds=5.319682280
+[quasar] section=bf_commit stage=encode seconds=5.488015952
+[quasar] section=bf_commit stage=merkle seconds=0.067637442
+[quasar] section=bf_encode stage=reverse seconds=0.042169251
+[quasar] section=bf_encode stage=interpolate seconds=0.213514741
+[quasar] section=bf_encode stage=encode seconds=5.398696972
+[quasar] section=bf_commit stage=encode seconds=5.659561866
+[quasar] section=bf_commit stage=merkle seconds=0.059436345
+[quasar] section=bf_encode stage=reverse seconds=0.042729640
+[quasar] section=bf_encode stage=interpolate seconds=0.206908106
+[quasar] section=bf_encode stage=encode seconds=5.455521075
+[quasar] section=bf_commit stage=encode seconds=5.710326310
+[quasar] section=bf_commit stage=merkle seconds=0.060836046
+[quasar] section=bf_encode stage=reverse seconds=0.042588525
+[quasar] section=bf_encode stage=interpolate seconds=0.197723383
+[quasar] section=bf_encode stage=encode seconds=5.402432035
+[quasar] section=bf_commit stage=encode seconds=5.647409017
+[quasar] section=bf_commit stage=merkle seconds=0.063124945
+[quasar] section=opening stage=blocks seconds=22.756815910
+[quasar] section=opening stage=queries seconds=0.132945257
+[quasar] section=opening stage=selector seconds=0.144607849
+[quasar] section=opening stage=mle_8 seconds=0.015130148
+[quasar] section=opening stage=wht_tables seconds=0.016477468
+[quasar] section=opening stage=encoding_sumcheck seconds=0.095684198
+[quasar] section=opening stage=kernel_e2 seconds=0.009783225
+[quasar] section=opening stage=input_sumcheck seconds=0.064883605
+[quasar] section=opening stage=claims seconds=0.003088611
+[quasar] section=batch stage=merge seconds=0.085544172
+[quasar] section=batch stage=sumcheck seconds=0.146932621
+[quasar] section=batch stage=terminal seconds=0.006198789
+[quasar] section=batch stage=virtual seconds=0.010773971
+[quasar] section=bf_encode stage=reverse seconds=0.035367819
+[quasar] section=bf_encode stage=interpolate seconds=0.144015522
+[quasar] section=bf_encode stage=encode seconds=5.353811308
+[quasar] section=bf_commit stage=encode seconds=5.538622123
+[quasar] section=bf_commit stage=merkle seconds=0.064160609
+[quasar] section=batch stage=commit seconds=5.602902266
+[quasar] section=batch stage=query seconds=0.003051763
+[quasar] section=bf_open stage=init seconds=0.020882879
+[quasar] section=bf_open stage=sumcheck seconds=0.057828502
+[quasar] section=bf_open stage=initial_layer seconds=0.020878582
+[quasar] section=bf_open stage=fold_layers seconds=0.330908823
+[quasar] section=batch stage=basefold_open seconds=0.430737199
+[quasar] section=opening stage=batch seconds=6.286449112
+verified=true commitment_root=de0a4fb8cb4c3604461b70426a8167aaf5a9a585ba32839128764834c520be0f
+reject_claim=true reject_column=true reject_batch=true reject_fold=true restored=true
+wire_root=23bce188063ceb79555474d96b18c0c04661da1bedaeb0b5acc807f4f0943894 wire_blake3=afcfdc32bc8126ff14dd3e021b2d6157bca081a02fc1e3e68f704e7a1c928590 bytes=10418280
+
+Quasar experiment for 2^30
+matrix shape: 256 x 4194304
+QA encoded columns: 8388608
+QA relative distance: 0.405714994634
+QA column queries: 492
+BaseFold queries: 249
+setup time: 5.967022 s
+commit time: 2.433766 s
+open time: 29.908860 s
+commitment size: 40 bytes
+proof size: 10418280 bytes
+median verifier time: 0.030061 s
+peak memory: 35917.99 MiB
+QUASAR_CSV,$2^{30}$,1073741824,2.433766484,29.908860357,10174.101562,30.061318,measured_end_to_end,0.405714994634,492,256,4194304,8388608,249,5.967022,35917.99,mersenne127,32,100,2,0,1,1

@@ -1,0 +1,34 @@
+[package]
+name = "castor"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = ["parallel"]
+parallel = ["p3-maybe-rayon/parallel", "dep:rayon"]
+
+[dependencies]
+p3-maybe-rayon = { git = "https://github.com/Plonky3/Plonky3.git", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+blake3 = "1.5"
+clap = { version = "4.5", features = ["derive"] }
+rand = "0.10.1"
+rayon = { version = "1.12", optional = true }
+
+[dev-dependencies]
+criterion = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[workspace]
+
+[lib]
+path = "upstream/src/switchfold_lib.rs"
+
+[[bench]]
+name = "compare"
+path = "compare.rs"
+harness = false

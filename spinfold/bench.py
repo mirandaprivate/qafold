@@ -66,20 +66,19 @@ def compile_native(path, output, name='spinfold'):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', nargs='?', default='smoke',
-                        choices=('smoke', 'generator', 'full', 'direct', 'matched',
-                                 'matched-check', 'k24'))
+                        choices=('smoke','generator','full'))
     mode = parser.parse_args().mode
     if sys.platform != 'linux' or not {'avx2', 'pclmulqdq'} <= set(
             Path('/proc/cpuinfo').read_text().split()):
         raise SystemExit('Use x86-64 Linux/WSL2 with AVX2 and PCLMULQDQ.')
-    big = mode in ('full', 'direct', 'matched', 'k24')
+    big = mode == 'full'
     env = dict(os.environ)
     env.setdefault('OMP_NUM_THREADS', str(min(32 if big else 6, len(os.sched_getaffinity(0)))))
     env['OMP_DYNAMIC'] = 'FALSE'
-    if big or mode == 'matched-check':
+    if big:
         free = int(next(s.split()[1] for s in Path('/proc/meminfo').read_text().splitlines()
                         if s.startswith('MemAvailable:')))
-        required = 110 if big else 5
+        required = 110
         if free < required * 2**20:
             raise SystemExit(f'This benchmark needs {required} GiB available RAM. '
                              'Run the default check on smaller machines.')
@@ -90,45 +89,34 @@ def main():
             compile_native(build, binary, 'check_generator')
             subprocess.run([str(binary), '6', '14', '16', '18', '20'], env=env, check=True)
             return
-        if mode == 'matched-check':
-            test = Path(tmp) / 'compare-commit'
-            compile_native(build, test, '../tests/compare_commit')
-            record = subprocess.check_output([str(test), '32'], env=env, text=True)
-            equal = json.loads(record)
-            if not equal['equal']:
-                raise ValueError('Different SPIN commitment paths')
-            print(record, end='', flush=True)
         compile_native(build, binary)
-        if mode == 'smoke':
-            args = ['spinfold', '25', '1', 'check', '16', '14']
-        elif mode == 'matched-check':
-            args = ['spinfold', '32', '0', 'check', '18', '14']
-        else:
-            schedule = {'matched': ['18','14'], 'k24': ['24','18','14']}.get(mode, ['23','18','14'])
-            args = ['direct' if mode == 'direct' else 'spinfold', '37', '1', 'time', *schedule]
+        args = (['spinfold', '37', '1', 'time', '22', '18', '14'] if big else
+                ['spinfold', '25', '1', 'check', '16', '14'])
         raw = subprocess.check_output([str(binary), *args], env=env, text=True)
         x = json.loads(raw)
         if not x['accepted'] or (not big and x['negative'] < 25):
             raise ValueError('Proof verification or rejection check failed')
         if x['log_k'] != list(map(int,args[4:])) or x['encode_workers'] != min(x['threads'],x['encode_stripes']):
             raise ValueError('Unexpected message lengths or too few encoding workers')
-        if mode in ('full', 'direct'):
-            if x['encode_stripes'] != 32 or x['listed_lengths']:
-                raise ValueError('Wrong first-level profile')
-            print('K=2^23 uses 32 stripes. Its distance assumption is conditional. '
-                  'The published finite-length table omits this size.', file=sys.stderr)
+        if not x['listed_lengths']:
+            raise ValueError('Length outside the finite Turbo SPIN distance table')
+        width = 512
+        columns = 1 << (int(args[1]) - int(args[4]))
+        if x['encode_width_bits'] != width or x['encode_stripes'] * width != columns:
+            raise ValueError('Wrong first-level record width or encoder call count')
+        if (x['pack_input_s'] > 0) != (width == 256):
+            raise ValueError('Inconsistent input packing time')
         if mode == 'smoke':
             expected = json.loads((PAPER / 'diagnostics/spinfold/small.json').read_text())
             for k in ['commitment', 'claim', 'proof_hash', 'proof_bytes']:
                 if x[k] != expected[k]:
                     raise ValueError('Output differs from portable test vector: ' + k)
-        elif mode.startswith('matched'):
-            ref = PAPER/'data'/('spin-turbo-37-18-32-1.log' if big else 'spin-turbo-32-18-32-0.log')
-            expected = json.loads(ref.read_text())
-            if x['claim'] != expected['claim'] or x['commitment'] != expected['cm_hash']:
-                raise ValueError('Mismatched Turbo commitment or evaluation')
-            if not big and equal['root'] != x['commitment']:
-                raise ValueError('Commit check differs from opening')
+        else:
+            ref=SRC.parent/'artifact/aligned_baselines/data/match-sf22-1.log'
+            expected=json.loads(ref.read_text())
+            for k in ['commitment','claim','proof_hash','proof_bytes']:
+                if x[k]!=expected[k]:
+                    raise ValueError('Output differs from published trial: '+k)
         print(raw, end='')
 
 

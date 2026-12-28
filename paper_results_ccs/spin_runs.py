@@ -5,8 +5,7 @@ from observe import P,HERE,sha,run,start,utc
 
 PROFILES=('imt','turbo')
 # (log of input bits, log of dimension K, physical worker budget)
-PRIMARY=(37,18,32)
-CASES=((32,16,1),(32,16,32),(32,18,1),(32,18,32),PRIMARY,(37,16,32))
+CASES=((32,16,1),)
 EXE='spin-build/spin-pcs'
 def cases():
     for bits,k,workers in CASES:
@@ -66,7 +65,7 @@ def main():
     for tag,argv,workers in cases():
         log=P/(tag+'.log')
         if not (P/(tag+'.json')).exists():
-            run(tag,argv,minimum=110 if argv[2]=='37' else 12,one=workers==1,interval=.2 if argv[2]=='37' else .025)
+            run(tag,argv,minimum=12,one=True,interval=.025)
         raw=json.loads((P/(tag+'.json')).read_text())
         assert raw['binary_sha256']==metadata['executable_sha256'] and raw['exit']==0
         assert raw['argv']==argv and raw['log_sha256']==sha(log)
@@ -74,6 +73,6 @@ def main():
         checked.append(d)
         compare(checked)
         print(tag, d['prover_s'],d['proof_bytes'],d['verifier_ms'],d['backend'],flush=True)
-    assert len(checked)==48
+    assert len(checked)==8
     (P/'spin.done').write_text(utc()+'\n')
 if __name__=='__main__':main()

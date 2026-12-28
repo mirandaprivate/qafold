@@ -16,7 +16,7 @@
     "OMP_DYNAMIC": "FALSE",
     "LC_ALL": "C"
   },
-  "started": "2026-12-26T12:35:47.320994+00:00",
+  "started": "2026-12-27T07:49:49.240903+00:00",
   "cpus": [
     0,
     1,
@@ -182,16 +182,16 @@
     ]
   ],
   "cpu_observer": 16,
-  "max_mib_before": 236372,
-  "binary_sha256": "734b1903a9fc67826642c7b31d1a131b22968521baabe41b3539eb9760a4c541",
+  "max_mib_before": 374273,
+  "binary_sha256": "e5dcaae02e54d17417a6892da47eeffff0847b19b9bd80cb706058e649d2b4bf",
   "hz": 100,
   "limit_address_space_gib": 132.0,
   "sample_interval_s": 0.05,
   "exit": 0,
-  "ended": "2026-12-26T12:35:51.632315+00:00",
-  "wall_s": 4.305583167122677,
-  "user_s": 67.188436,
-  "system_s": 1.7024150000000002,
+  "ended": "2026-12-27T07:49:51.624530+00:00",
+  "wall_s": 2.3777165450155735,
+  "user_s": 18.268991,
+  "system_s": 1.571904,
   "interleaved": true,
   "masks": [
     [
@@ -231,7 +231,7 @@
   ],
   "peak_tasks": 32,
   "peak_active": 32,
-  "sampled_peak_kib": 3094648,
-  "log_sha256": "3b92b566d2d3f5bddd7b37999e331474be4ba36f73812dadf2aa8fecc670ebf0",
-  "cpu_sha256": "6752121feea63c89ada65e96d4597775b347920936563b0bab9b5afbff619051"
+  "sampled_peak_kib": 3096696,
+  "log_sha256": "5796182ee3a55586d84ff3f71080c1c51843a4f22aabfdbe01528684fb00ed05",
+  "cpu_sha256": "23edf988f26708e61962148ff88c6f78def564821ce82b32fc83c15d1ba48092"
 }

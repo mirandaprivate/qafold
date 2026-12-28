@@ -1,0 +1,24 @@
+{
+  "binaries": {
+    "sf-opt": "7f55d9b8396641dcc461446c68abd578a4f885322c57897b6bd66a443f829b54",
+    "sp-fast": "4a741fa4ebe7df078a9879f9ad0f4c617efa3bc3d3658aca7a26c2950f401629"
+  },
+  "ccs": {
+    "drivers/spin/spin_pcs.cpp": "d710bee8ab396e4f01863cf38e171c29199085438c9fcbbb806cd16423cc79ba",
+    "interleave.c": "c876dbdc62c10914d0ac9ce867595c1be810fe025b1277532a5a96910d58651c",
+    "observe.py": "30a84ad0e265ddd4041de3075df77bfa8b94d45d8671040ffbd1fd4e020d0241",
+    "sources.json": "b82ab6fd0d3335a6351743fe78bdaeb442056a2ea80b2d79b8deaf712055d2eb"
+  },
+  "drivers": {
+    "aligned.cpp": "b12df51977c390b59510f974c979ac2506bd697964af2234efd67426b74270b1",
+    "build.sh": "2bf93a4f92596226b8a29f8413b76bb1da886634c0d2f76a4cba031535702225",
+    "measure.py": "2bd2d4b7f3ece4e5e27fcf84cd3b6a2124a90ebdcafcc6dda3808b12ab848b0c",
+    "spin_pcs.cpp": "facefd0ea1db740d327fe1c93b251e9b3046f4d218944fd2b0f5c6c6f9f1fff7",
+    "stage.py": "af1da70cdd18c78b1d2bf9e48ce6b6a943a90b93eadbf56c5204bdd496c8a6dd"
+  },
+  "host": "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz",
+  "spin": {
+    "lib/libspin.a": "c884985adbc84114f03fc0e3f6747822a9ac7f6de6a5aa8e29172267b45d5dda",
+    "libblake3.a": "c6ac140ec6a5c288605abd47c3184c42c249464bc22cd77142f175b767c35f76"
+  }
+}

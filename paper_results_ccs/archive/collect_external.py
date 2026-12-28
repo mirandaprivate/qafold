@@ -11,34 +11,14 @@ import sys
 
 
 NUMBER = r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?"
-SHORT_GRID = (20, 22, 24, 26)
-MID_GRID = (*SHORT_GRID, 28)
-FULL_GRID = (*MID_GRID, 30)
-GRIDS = {
-    "basefold": SHORT_GRID,
-    "zeromorph_fri": SHORT_GRID,
-    "blaze": MID_GRID,
-    "binius128": FULL_GRID,
-    "whir": FULL_GRID,
-    "deepfold": MID_GRID,
-    "brakingbase": SHORT_GRID,
-}
+GRIDS = {"brakingbase": (22, 24, 26)}
 SCOPES = {
-    "basefold": "native_pcs_checked_proof_object",
     "zeromorph_fri": "native_pcs_verified_transcript",
     "blaze": "blaze64_prototype_unchecked_verifier",
-    "binius128": "binius64_verified_trace_pcs_128_bit_planes",
     "whir": "native_pcs_verified_transcript",
     "deepfold": "native_pcs_verified_transcript_one_native_worker",
     "brakingbase": "native_pcs_verified_transcript",
 }
-RECEIPT_FIELDS = ("scheme", "log_size", "trial", "status", "exit_code", "log")
-BUILD_STATUSES = {"built", "build_failed", "build_skipped", "executable_missing"}
-TRIAL_STATUSES = {"measured", "trial_failed", "metric_missing"}
-OUTPUT_FIELDS = (
-    "scheme", "log_n", "trial", "commit_s", "open_s", "prover_s", "proof_bytes",
-    "verify_s", "scope", "proof_bytes_basis", "log_file",
-)
 
 
 def require(condition, problem):
@@ -152,14 +132,8 @@ def parse_trial(text, scheme, n, threads):
         ]
     if scheme in {"whir", "deepfold"}:
         values = native_metrics(text, scheme, n, threads)
-    elif scheme == "basefold":
-        find(rf"^RAYON_NUM_THREADS: {threads}$", text)
-        find(rf"^=+Running Basefold Experiment for witness size 2\^{n}=+$", text)
-        values = human_metrics(text)
     else:
         find(rf"^RAYON_NUM_THREADS: {threads}$", text)
         find(rf"^Witness size: 2\^{n}$", text)
         values = human_metrics(text, total=True)
     return [(n, values)]
-
-

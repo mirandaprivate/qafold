@@ -11,21 +11,6 @@ test pcs::multilinear::brakingbase::test::experiment_brakingbase ... RAYON_NUM_T
 Running BrakingBase experiment sweep from 2^20 to 2^26 step 2
 
 *************************************************************************
-========Running BrakingBase Experiment for witness size 2^20========
-*************************************************************************
-
-BrakingBase on Mersenne127:
-SRS size: 576498412 B
-Setup time: 1481.0107500000001 ms
-Commit time: 0.033437996 s
-Commitment size: 29209584 B
-Open time: 1.241858489 s
-Verify time: 30.352941 ms
-Proof size: 9204336 B
-
- ****Max RAM: 1855056 KB
-
-*************************************************************************
 ========Running BrakingBase Experiment for witness size 2^22========
 *************************************************************************
 

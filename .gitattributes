@@ -1,2 +1,10 @@
 # Artifact manifests and build receipts bind exact file bytes across platforms.
 * -text
+# Python's CSV writer records the raw CPU samples with CRLF line endings.
+paper_results_ccs/data/*.cpu.csv whitespace=cr-at-eol
+artifact/aligned_baselines/data/*.cpu.csv whitespace=cr-at-eol
+artifact/commit_optimization/data/*.cpu.csv whitespace=cr-at-eol
+artifact/quasar_optimization/data/*.cpu.csv whitespace=cr-at-eol
+# Keep the byte-exact CRLF manifest and literal unified-diff context lines.
+fsproof/Cargo.toml whitespace=cr-at-eol
+paper_results_ccs/profiles/*.patch whitespace=cr-at-eol

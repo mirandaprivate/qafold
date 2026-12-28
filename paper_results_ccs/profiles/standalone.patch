@@ -1,0 +1,1769 @@
+--- a/brakefold/Cargo.toml
++++ b/brakefold/Cargo.toml
+@@ -22,20 +21,0 @@
+-harness = false
+-
+-[[bench]]
+-name = "experiment_qafold_short_nonacc"
+-path = "bench/experiment_qafold_short_nonacc.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_quasar"
+-path = "bench/experiment_quasar.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_tensorswitch"
+-path = "bench/experiment_tensorswitch.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_facs"
+-path = "bench/experiment_facs.rs"
+@@ -79,0 +60,10 @@
++
++[[bench]]
++name = "experiment_ligero_qa_b3"
++path = "bench/experiment_ligero_qa_b3.rs"
++harness = false
++
++[[bench]]
++name = "experiment_ligero_qa_owned"
++path = "bench/experiment_ligero_qa_owned.rs"
++harness = false
+--- a/brakefold/bench/experiment_brake.rs
++++ b/brakefold/bench/experiment_brake.rs
+@@ -325,9 +325,2 @@
+-    #[cfg(feature = "parallel")]
+-    let coeffs = (0..(1usize << num_vars))
+-        .into_par_iter()
+-        .map(|idx| Fr::from((idx as u64).wrapping_add(1)))
+-        .collect::<Vec<_>>();
+-    #[cfg(not(feature = "parallel"))]
+-    let coeffs = (0..(1usize << num_vars))
+-        .map(|idx| Fr::from((idx as u64).wrapping_add(1)))
+-        .collect::<Vec<_>>();
++    assert_eq!(num_vars, 30);
++    let (coeffs, point, scale) = input_n30(0);
+@@ -335,10 +328,2 @@
+-    let point_len = n_cols.ilog2() as usize + n_rows.ilog2() as usize;
+-    #[cfg(feature = "parallel")]
+-    let point = (0..point_len)
+-        .into_par_iter()
+-        .map(|idx| Fr::from((2 * idx + 3) as u64))
+-        .collect::<Vec<_>>();
+-    #[cfg(not(feature = "parallel"))]
+-    let point = (0..point_len)
+-        .map(|idx| Fr::from((2 * idx + 3) as u64))
+-        .collect::<Vec<_>>();
++    assert_eq!(n_rows * n_cols, coeffs.len());
++    let eval_start = Instant::now();
+@@ -346,0 +332,2 @@
++    println!("claim_prepare_s={:.9}", eval_start.elapsed().as_secs_f64());
++    report_claim(value, scale);
+@@ -389,0 +377,6 @@
++    let mut wire=Vec::new();
++    proof.paths.serialize_compressed(&mut wire).unwrap();
++    proof.v.serialize_compressed(&mut wire).unwrap();
++    proof.columns.serialize_compressed(&mut wire).unwrap();
++    assert_eq!(wire.len(), proof_size);
++    println!("wire_root={} wire_blake3={} bytes={}", blake3::hash(&commitment.root), blake3::hash(&wire), wire.len());
+@@ -533,0 +527,29 @@
++
++// Added only to the disposable copies of the local comparison drivers.
++// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
++fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
++    use brakefold::qafold_short::{Mersenne127 as Base,ShortBaseField};
++    let n = 1usize << 30;
++    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
++    let mut witness = vec![Fr::from(0u64); n];
++    witness.par_chunks_mut(1 << 16).enumerate().for_each(|(idx, chunk)| {
++        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
++        for x in chunk { *x = sample(&mut rng); }
++    });
++    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
++    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
++    // For these fixed points none of the denominators vanishes. Match QAFold's
++    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
++    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
++    let mut point: Vec<Fr> = u.into_iter().rev().map(|x| x / (Fr::from(1u64) + x)).collect();
++    if quasar_rows > 0 { point.rotate_right(quasar_rows.ilog2() as usize); }
++    (witness, point, scale)
++}
++
++fn report_claim(value: Fr, scale: Fr) {
++    let mut claim = Vec::new();
++    (scale * value).serialize_compressed(&mut claim).unwrap();
++    assert_eq!(claim.len(), 16);
++    println!("monomial_claim={}", claim.iter().map(|x| format!("{x:02x}")).collect::<String>());
++    println!("actual_rayon_workers={}", rayon::current_num_threads());
++}
+--- a/brakefold/bench/experiment_ligero_qa.rs
++++ b/brakefold/bench/experiment_ligero_qa.rs
+@@ -284,12 +284,3 @@
+-    #[cfg(feature = "parallel")]
+-    let coeffs = (0..witness_len)
+-        .into_par_iter()
+-        .map(|index| Fr::from(index as u64 + 1))
+-        .collect::<Vec<_>>();
+-    #[cfg(not(feature = "parallel"))]
+-    let coeffs = (0..witness_len)
+-        .map(|index| Fr::from(index as u64 + 1))
+-        .collect::<Vec<_>>();
+-    let point = (0..log_witness)
+-        .map(|index| Fr::from((2 * index + 3) as u64))
+-        .collect::<Vec<_>>();
++    assert_eq!(log_witness, 30);
++    let (coeffs, point, scale) = input_n30(0);
++    let eval_start = Instant::now();
+@@ -297,0 +289,2 @@
++    println!("claim_prepare_s={:.9}", eval_start.elapsed().as_secs_f64());
++    report_claim(value, scale);
+@@ -308 +300,0 @@
+-    assert!(verify_once(&pp, &commitment, &point, value, &proof));
+@@ -318,0 +311,6 @@
++    let mut wire=Vec::new();
++    proof.paths.serialize_compressed(&mut wire).unwrap();
++    proof.v.serialize_compressed(&mut wire).unwrap();
++    proof.columns.serialize_compressed(&mut wire).unwrap();
++    assert_eq!(wire.len(), proof_bytes);
++    println!("wire_root={} wire_blake3={} bytes={}", blake3::hash(&commitment.root), blake3::hash(&wire), wire.len());
+@@ -515,0 +514,29 @@
++
++// Added only to the disposable copies of the local comparison drivers.
++// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
++fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
++    use brakefold::qafold_short::{Mersenne127 as Base,ShortBaseField};
++    let n = 1usize << 30;
++    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
++    let mut witness = vec![Fr::from(0u64); n];
++    witness.par_chunks_mut(1 << 16).enumerate().for_each(|(idx, chunk)| {
++        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
++        for x in chunk { *x = sample(&mut rng); }
++    });
++    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
++    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
++    // For these fixed points none of the denominators vanishes. Match QAFold's
++    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
++    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
++    let mut point: Vec<Fr> = u.into_iter().rev().map(|x| x / (Fr::from(1u64) + x)).collect();
++    if quasar_rows > 0 { point.rotate_right(quasar_rows.ilog2() as usize); }
++    (witness, point, scale)
++}
++
++fn report_claim(value: Fr, scale: Fr) {
++    let mut claim = Vec::new();
++    (scale * value).serialize_compressed(&mut claim).unwrap();
++    assert_eq!(claim.len(), 16);
++    println!("monomial_claim={}", claim.iter().map(|x| format!("{x:02x}")).collect::<String>());
++    println!("actual_rayon_workers={}", rayon::current_num_threads());
++}
+--- /dev/null
++++ b/brakefold/bench/experiment_ligero_qa_b3.rs
+@@ -0,0 +1,535 @@
++use std::{
++    borrow::Borrow,
++    env, fs,
++    marker::PhantomData,
++    time::{Duration, Instant},
++};
++
++use ark_crypto_primitives::{
++    crh::{CRHScheme, TwoToOneCRHScheme},
++    merkle_tree::{Config, IdentityDigestConverter},
++    sponge::{Absorb, CryptographicSponge, FieldElementSize},
++};
++use ark_ff::{
++    fields::{Fp128, MontBackend, MontConfig},
++    PrimeField,
++};
++use ark_serialize::{CanonicalSerialize, Compress};
++use ark_std::rand::{rngs::StdRng, RngCore, SeedableRng};
++use brakefold::pc_brakedown::{BrakedownCommitment, BrakedownProof, QaLigeroPC, QaLigeroPP};
++#[cfg(feature = "parallel")]
++use rayon::prelude::*;
++
++#[derive(MontConfig)]
++#[modulus = "170141183460469231731687303715884105727"]
++#[generator = "7"]
++struct Mersenne127Config;
++
++type Fr = Fp128<MontBackend<Mersenne127Config, 2>>;
++
++#[derive(Clone, Debug, Default)]
++struct BenchSponge {
++    state: Vec<u8>,
++    counter: u64,
++    squeezing: bool,
++}
++
++impl BenchSponge {
++    fn squeeze_block(&mut self) -> Vec<u8> {
++        if !self.squeezing {
++            let mut hasher = blake3::Hasher::new();
++            hasher.update(b"ligero-qa-bench-sponge-state");
++            hasher.update(&(self.state.len() as u64).to_le_bytes());
++            hasher.update(&self.state);
++            self.state = hasher.finalize().as_bytes().to_vec();
++            self.counter = 0;
++            self.squeezing = true;
++        }
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(b"ligero-qa-bench-sponge-output");
++        hasher.update(&self.state);
++        hasher.update(&self.counter.to_le_bytes());
++        self.counter += 1;
++        hasher.finalize().as_bytes().to_vec()
++    }
++}
++
++impl CryptographicSponge for BenchSponge {
++    type Config = ();
++
++    fn new(_: &Self::Config) -> Self {
++        Self::default()
++    }
++
++    fn absorb(&mut self, input: &impl Absorb) {
++        let bytes = input.to_sponge_bytes_as_vec();
++        self.state
++            .extend_from_slice(&(bytes.len() as u64).to_le_bytes());
++        self.state.extend_from_slice(&bytes);
++        self.counter = 0;
++        self.squeezing = false;
++    }
++
++    fn squeeze_bytes(&mut self, num_bytes: usize) -> Vec<u8> {
++        let mut output = Vec::with_capacity(num_bytes);
++        while output.len() < num_bytes {
++            output.extend_from_slice(&self.squeeze_block());
++        }
++        output.truncate(num_bytes);
++        output
++    }
++
++    fn squeeze_bits(&mut self, num_bits: usize) -> Vec<bool> {
++        let bytes = self.squeeze_bytes(num_bits.div_ceil(8));
++        let mut output = Vec::with_capacity(num_bits);
++        for byte in bytes {
++            for bit in 0..8 {
++                if output.len() == num_bits {
++                    return output;
++                }
++                output.push(((byte >> bit) & 1) == 1);
++            }
++        }
++        output
++    }
++
++    fn squeeze_field_elements<F: PrimeField>(&mut self, num_elements: usize) -> Vec<F> {
++        let num_bytes = (F::MODULUS_BIT_SIZE as usize).div_ceil(8);
++        (0..num_elements)
++            .map(|_| F::from_le_bytes_mod_order(&self.squeeze_bytes(num_bytes)))
++            .collect()
++    }
++
++    fn squeeze_field_elements_with_sizes<F: PrimeField>(
++        &mut self,
++        sizes: &[FieldElementSize],
++    ) -> Vec<F> {
++        sizes
++            .iter()
++            .map(|size| {
++                let bits = match size {
++                    FieldElementSize::Full => F::MODULUS_BIT_SIZE as usize,
++                    FieldElementSize::Truncated(bits) => *bits,
++                };
++                F::from_le_bytes_mod_order(&self.squeeze_bytes(bits.div_ceil(8)))
++            })
++            .collect()
++    }
++}
++
++struct LeafIdentityHasher;
++
++impl CRHScheme for LeafIdentityHasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        Ok(input.borrow().to_vec())
++    }
++}
++
++struct FieldToBytesHasher<F>(PhantomData<F>);
++
++impl<F> CRHScheme for FieldToBytesHasher<F>
++where
++    F: PrimeField + CanonicalSerialize,
++{
++    type Input = Vec<F>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        // One call on the concatenated canonical row. No length prefix.
++        let mut row = Vec::with_capacity(16 * input.borrow().len());
++        for value in input.borrow() {
++            value.serialize_compressed(&mut row).expect("field serialization");
++        }
++        Ok(blake3::hash(&row).as_bytes().to_vec())
++    }
++}
++
++struct Blake3Hasher;
++
++impl CRHScheme for Blake3Hasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(input.borrow());
++        Ok(hasher.finalize().as_bytes().to_vec())
++    }
++}
++
++impl TwoToOneCRHScheme for Blake3Hasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        left: T,
++        right: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(left.borrow());
++        hasher.update(right.borrow());
++        Ok(hasher.finalize().as_bytes().to_vec())
++    }
++
++    fn compress<T: Borrow<Self::Output>>(
++        parameters: &Self::Parameters,
++        left: T,
++        right: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        <Self as TwoToOneCRHScheme>::evaluate(parameters, left.borrow(), right.borrow())
++    }
++}
++
++struct MerkleTreeParams;
++
++impl Config for MerkleTreeParams {
++    type Leaf = Vec<u8>;
++    type LeafDigest = Vec<u8>;
++    type LeafInnerDigestConverter = IdentityDigestConverter<Vec<u8>>;
++    type InnerDigest = Vec<u8>;
++    type LeafHash = LeafIdentityHasher;
++    type TwoToOneHash = Blake3Hasher;
++}
++
++type ColHasher = FieldToBytesHasher<Fr>;
++type BenchPC = QaLigeroPC<Fr, MerkleTreeParams, ColHasher>;
++
++fn main() {
++    let cli_log_max = env::args().nth(1).and_then(|value| value.parse().ok());
++    let log_min = env_usize("LOG_MIN_SIZE").unwrap_or(20);
++    let log_max = env_usize("LOG_MAX_SIZE").or(cli_log_max).unwrap_or(log_min);
++    let log_step = env_usize("LOG_STEP").unwrap_or(2);
++    let verify_warmups = env_usize("LIGERO_QA_VERIFY_WARMUPS").unwrap_or(1);
++    let verify_samples = env_usize("LIGERO_QA_VERIFY_SAMPLES").unwrap_or(5);
++    let verify_batch_size = env_usize("LIGERO_QA_VERIFY_BATCH_SIZE").unwrap_or(1);
++    assert!(log_max >= log_min);
++    assert!(log_step > 0);
++    assert!(verify_samples > 0);
++    assert!(verify_batch_size > 0);
++
++    println!(
++        "Ligero-style QA benchmark: threads={}, sizes=2^{}..2^{}, step={}, verify_warmups={}, verify_samples={}, verify_batch_size={}",
++        env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "unset".to_string()),
++        log_min,
++        log_max,
++        log_step,
++        verify_warmups,
++        verify_samples,
++        verify_batch_size,
++    );
++    for log_witness in (log_min..=log_max).step_by(log_step) {
++        run_one(
++            log_witness,
++            verify_warmups,
++            verify_samples,
++            verify_batch_size,
++        );
++    }
++}
++
++fn run_one(
++    log_witness: usize,
++    verify_warmups: usize,
++    verify_samples: usize,
++    verify_batch_size: usize,
++) {
++    let witness_len = 1usize
++        .checked_shl(log_witness as u32)
++        .expect("witness size overflows");
++    let mut rng = StdRng::seed_from_u64(0x4c49_4745_524f_5141 ^ log_witness as u64);
++    let setup_start = Instant::now();
++    let pp = QaLigeroPP::setup(witness_len, 2, 100, &mut rng).unwrap();
++    let setup_time = setup_start.elapsed();
++
++    assert_eq!(log_witness, 30);
++    let (coeffs, point, scale) = input_n30(0);
++    let eval_start = Instant::now();
++    let value = evaluate_row_major_mle(&coeffs, pp.n_rows, pp.n_cols, &point);
++
++    println!("claim_prepare_s={:.9}", eval_start.elapsed().as_secs_f64());
++    report_claim(value, scale);
++    let commit_start = Instant::now();
++    let (commitment, state) = BenchPC::commit(&pp, &coeffs, &(), &(), &()).unwrap();
++    let commit_time = commit_start.elapsed();
++
++    let mut open_sponge = BenchSponge::default();
++    let open_start = Instant::now();
++    let proof = BenchPC::open(&pp, &commitment, &point, &mut open_sponge, &state).unwrap();
++    let open_time = open_start.elapsed();
++    let proof_bytes = proof_size(&proof);
++
++    let verifier_time = benchmark_verifier(
++        &pp,
++        &commitment,
++        &point,
++        value,
++        &proof,
++        verify_warmups,
++        verify_samples,
++        verify_batch_size,
++    );
++    let mut wire=Vec::new();
++    proof.paths.serialize_compressed(&mut wire).unwrap();
++    proof.v.serialize_compressed(&mut wire).unwrap();
++    proof.columns.serialize_compressed(&mut wire).unwrap();
++    assert_eq!(wire.len(), proof_bytes);
++    println!("wire_root={} wire_blake3={} bytes={}", blake3::hash(&commitment.root), blake3::hash(&wire), wire.len());
++    let peak_mib = peak_memory_mib().unwrap_or(f64::NAN);
++
++    println!();
++    println!("Ligero-Style (QA Code) experiment for 2^{log_witness}");
++    println!("matrix shape: {} x {}", pp.n_rows, pp.n_cols);
++    println!("QA codeword rows: {}", commitment.n_ext_cols);
++    println!(
++        "QA relative distance: {:.12}",
++        pp.distance_bound.relative_distance
++    );
++    println!("queries: {}", pp.num_query);
++    println!("setup time: {}", format_duration(setup_time));
++    println!("commit time: {}", format_duration(commit_time));
++    println!("open time: {}", format_duration(open_time));
++    println!("proof size: {proof_bytes} bytes");
++    println!("median verifier time: {}", format_duration(verifier_time));
++    println!("peak memory: {peak_mib:.2} MiB");
++    println!(
++        "LIGERO_QA_CSV,$2^{{{log_witness}}}$,{witness_len},{:.9},{:.9},{:.6},{:.6},measured_end_to_end,{:.12},{},{},{},{},{:.6},{:.2}",
++        commit_time.as_secs_f64(),
++        open_time.as_secs_f64(),
++        proof_bytes as f64 / 1024.0,
++        verifier_time.as_secs_f64() * 1000.0,
++        pp.distance_bound.relative_distance,
++        pp.num_query,
++        pp.n_rows,
++        pp.n_cols,
++        commitment.n_ext_cols,
++        setup_time.as_secs_f64(),
++        peak_mib,
++    );
++}
++
++fn verify_once(
++    pp: &QaLigeroPP<Fr>,
++    commitment: &BrakedownCommitment<MerkleTreeParams>,
++    point: &[Fr],
++    value: Fr,
++    proof: &BrakedownProof<Fr, MerkleTreeParams>,
++) -> bool {
++    let mut sponge = BenchSponge::default();
++    BenchPC::verify(
++        pp,
++        commitment,
++        point,
++        value,
++        proof,
++        &mut sponge,
++        &(),
++        &(),
++        &(),
++    )
++    .unwrap()
++}
++
++fn benchmark_verifier(
++    pp: &QaLigeroPP<Fr>,
++    commitment: &BrakedownCommitment<MerkleTreeParams>,
++    point: &[Fr],
++    value: Fr,
++    proof: &BrakedownProof<Fr, MerkleTreeParams>,
++    warmups: usize,
++    samples: usize,
++    batch_size: usize,
++) -> Duration {
++    for _ in 0..warmups {
++        assert!(verify_once(pp, commitment, point, value, proof));
++    }
++    let mut measurements = Vec::with_capacity(samples);
++    for _ in 0..samples {
++        let start = Instant::now();
++        for _ in 0..batch_size {
++            assert!(verify_once(pp, commitment, point, value, proof));
++        }
++        measurements.push(start.elapsed().as_secs_f64() / batch_size as f64);
++    }
++    measurements.sort_by(f64::total_cmp);
++    Duration::from_secs_f64(measurements[measurements.len() / 2])
++}
++
++fn evaluate_row_major_mle(coeffs: &[Fr], n_rows: usize, n_cols: usize, point: &[Fr]) -> Fr {
++    let col_log = n_cols.ilog2() as usize;
++    let col_weights = tensor_vec(&point[..col_log]);
++    let row_weights = tensor_vec(&point[col_log..]);
++    #[cfg(feature = "parallel")]
++    {
++        (0..n_rows)
++            .into_par_iter()
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++    #[cfg(not(feature = "parallel"))]
++    {
++        (0..n_rows)
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++}
++
++fn tensor_vec<F: PrimeField>(values: &[F]) -> Vec<F> {
++    let mut layer = vec![F::one()];
++    for value in values {
++        let mut next = Vec::with_capacity(layer.len() * 2);
++        next.extend(layer.iter().map(|item| *item * (F::one() - *value)));
++        next.extend(layer.iter().map(|item| *item * *value));
++        layer = next;
++    }
++    layer
++}
++
++fn proof_size<F, C>(proof: &BrakedownProof<F, C>) -> usize
++where
++    F: PrimeField + CanonicalSerialize + Sync,
++    C: Config,
++    C::InnerDigest: CanonicalSerialize + Sync,
++    C::LeafDigest: CanonicalSerialize + Sync,
++{
++    let prefix_size = 24;
++    #[cfg(feature = "parallel")]
++    {
++        let path_size = proof
++            .paths
++            .par_iter()
++            .map(|path| path.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let v_size = proof
++            .v
++            .par_iter()
++            .map(|value| value.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let rows_size = proof
++            .columns
++            .par_iter()
++            .map(|row| {
++                8 + row
++                    .iter()
++                    .map(|value| value.serialized_size(Compress::Yes))
++                    .sum::<usize>()
++            })
++            .sum::<usize>();
++        prefix_size + path_size + v_size + rows_size
++    }
++    #[cfg(not(feature = "parallel"))]
++    {
++        let path_size = proof
++            .paths
++            .iter()
++            .map(|path| path.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let v_size = proof
++            .v
++            .iter()
++            .map(|value| value.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let rows_size = proof
++            .columns
++            .iter()
++            .map(|row| {
++                8 + row
++                    .iter()
++                    .map(|value| value.serialized_size(Compress::Yes))
++                    .sum::<usize>()
++            })
++            .sum::<usize>();
++        prefix_size + path_size + v_size + rows_size
++    }
++}
++
++fn env_usize(name: &str) -> Option<usize> {
++    env::var(name)
++        .ok()
++        .and_then(|value| value.parse::<usize>().ok())
++}
++
++fn peak_memory_mib() -> Option<f64> {
++    fs::read_to_string("/proc/self/status")
++        .ok()?
++        .lines()
++        .find_map(|line| line.strip_prefix("VmHWM:"))
++        .and_then(|value| value.split_whitespace().next())
++        .and_then(|value| value.parse::<f64>().ok())
++        .map(|kib| kib / 1024.0)
++}
++
++fn format_duration(duration: Duration) -> String {
++    format!("{:.6} s", duration.as_secs_f64())
++}
++
++// Added only to the disposable copies of the local comparison drivers.
++// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
++fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
++    use brakefold::qafold_short::{Mersenne127 as Base,ShortBaseField};
++    let n = 1usize << 30;
++    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
++    let mut witness = vec![Fr::from(0u64); n];
++    witness.par_chunks_mut(1 << 16).enumerate().for_each(|(idx, chunk)| {
++        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
++        for x in chunk { *x = sample(&mut rng); }
++    });
++    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
++    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
++    // For these fixed points none of the denominators vanishes. Match QAFold's
++    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
++    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
++    let mut point: Vec<Fr> = u.into_iter().rev().map(|x| x / (Fr::from(1u64) + x)).collect();
++    if quasar_rows > 0 { point.rotate_right(quasar_rows.ilog2() as usize); }
++    (witness, point, scale)
++}
++
++fn report_claim(value: Fr, scale: Fr) {
++    let mut claim = Vec::new();
++    (scale * value).serialize_compressed(&mut claim).unwrap();
++    assert_eq!(claim.len(), 16);
++    println!("monomial_claim={}", claim.iter().map(|x| format!("{x:02x}")).collect::<String>());
++    println!("actual_rayon_workers={}", rayon::current_num_threads());
++}
+--- /dev/null
++++ b/brakefold/bench/experiment_ligero_qa_owned.rs
+@@ -0,0 +1,535 @@
++use std::{
++    borrow::Borrow,
++    env, fs,
++    marker::PhantomData,
++    time::{Duration, Instant},
++};
++
++use ark_crypto_primitives::{
++    crh::{CRHScheme, TwoToOneCRHScheme},
++    merkle_tree::{Config, IdentityDigestConverter},
++    sponge::{Absorb, CryptographicSponge, FieldElementSize},
++};
++use ark_ff::{
++    fields::{Fp128, MontBackend, MontConfig},
++    PrimeField,
++};
++use ark_serialize::{CanonicalSerialize, Compress};
++use ark_std::rand::{rngs::StdRng, RngCore, SeedableRng};
++use brakefold::pc_brakedown::{BrakedownCommitment, BrakedownProof, QaLigeroPC, QaLigeroPP};
++#[cfg(feature = "parallel")]
++use rayon::prelude::*;
++
++#[derive(MontConfig)]
++#[modulus = "170141183460469231731687303715884105727"]
++#[generator = "7"]
++struct Mersenne127Config;
++
++type Fr = Fp128<MontBackend<Mersenne127Config, 2>>;
++
++#[derive(Clone, Debug, Default)]
++struct BenchSponge {
++    state: Vec<u8>,
++    counter: u64,
++    squeezing: bool,
++}
++
++impl BenchSponge {
++    fn squeeze_block(&mut self) -> Vec<u8> {
++        if !self.squeezing {
++            let mut hasher = blake3::Hasher::new();
++            hasher.update(b"ligero-qa-bench-sponge-state");
++            hasher.update(&(self.state.len() as u64).to_le_bytes());
++            hasher.update(&self.state);
++            self.state = hasher.finalize().as_bytes().to_vec();
++            self.counter = 0;
++            self.squeezing = true;
++        }
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(b"ligero-qa-bench-sponge-output");
++        hasher.update(&self.state);
++        hasher.update(&self.counter.to_le_bytes());
++        self.counter += 1;
++        hasher.finalize().as_bytes().to_vec()
++    }
++}
++
++impl CryptographicSponge for BenchSponge {
++    type Config = ();
++
++    fn new(_: &Self::Config) -> Self {
++        Self::default()
++    }
++
++    fn absorb(&mut self, input: &impl Absorb) {
++        let bytes = input.to_sponge_bytes_as_vec();
++        self.state
++            .extend_from_slice(&(bytes.len() as u64).to_le_bytes());
++        self.state.extend_from_slice(&bytes);
++        self.counter = 0;
++        self.squeezing = false;
++    }
++
++    fn squeeze_bytes(&mut self, num_bytes: usize) -> Vec<u8> {
++        let mut output = Vec::with_capacity(num_bytes);
++        while output.len() < num_bytes {
++            output.extend_from_slice(&self.squeeze_block());
++        }
++        output.truncate(num_bytes);
++        output
++    }
++
++    fn squeeze_bits(&mut self, num_bits: usize) -> Vec<bool> {
++        let bytes = self.squeeze_bytes(num_bits.div_ceil(8));
++        let mut output = Vec::with_capacity(num_bits);
++        for byte in bytes {
++            for bit in 0..8 {
++                if output.len() == num_bits {
++                    return output;
++                }
++                output.push(((byte >> bit) & 1) == 1);
++            }
++        }
++        output
++    }
++
++    fn squeeze_field_elements<F: PrimeField>(&mut self, num_elements: usize) -> Vec<F> {
++        let num_bytes = (F::MODULUS_BIT_SIZE as usize).div_ceil(8);
++        (0..num_elements)
++            .map(|_| F::from_le_bytes_mod_order(&self.squeeze_bytes(num_bytes)))
++            .collect()
++    }
++
++    fn squeeze_field_elements_with_sizes<F: PrimeField>(
++        &mut self,
++        sizes: &[FieldElementSize],
++    ) -> Vec<F> {
++        sizes
++            .iter()
++            .map(|size| {
++                let bits = match size {
++                    FieldElementSize::Full => F::MODULUS_BIT_SIZE as usize,
++                    FieldElementSize::Truncated(bits) => *bits,
++                };
++                F::from_le_bytes_mod_order(&self.squeeze_bytes(bits.div_ceil(8)))
++            })
++            .collect()
++    }
++}
++
++struct LeafIdentityHasher;
++
++impl CRHScheme for LeafIdentityHasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        Ok(input.borrow().to_vec())
++    }
++}
++
++struct FieldToBytesHasher<F>(PhantomData<F>);
++
++impl<F> CRHScheme for FieldToBytesHasher<F>
++where
++    F: PrimeField + CanonicalSerialize,
++{
++    type Input = Vec<F>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        // One call on the concatenated canonical row. No length prefix.
++        let mut row = Vec::with_capacity(16 * input.borrow().len());
++        for value in input.borrow() {
++            value.serialize_compressed(&mut row).expect("field serialization");
++        }
++        Ok(blake3::hash(&row).as_bytes().to_vec())
++    }
++}
++
++struct Blake3Hasher;
++
++impl CRHScheme for Blake3Hasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        input: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(input.borrow());
++        Ok(hasher.finalize().as_bytes().to_vec())
++    }
++}
++
++impl TwoToOneCRHScheme for Blake3Hasher {
++    type Input = Vec<u8>;
++    type Output = Vec<u8>;
++    type Parameters = ();
++
++    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
++        Ok(())
++    }
++
++    fn evaluate<T: Borrow<Self::Input>>(
++        _: &Self::Parameters,
++        left: T,
++        right: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        let mut hasher = blake3::Hasher::new();
++        hasher.update(left.borrow());
++        hasher.update(right.borrow());
++        Ok(hasher.finalize().as_bytes().to_vec())
++    }
++
++    fn compress<T: Borrow<Self::Output>>(
++        parameters: &Self::Parameters,
++        left: T,
++        right: T,
++    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
++        <Self as TwoToOneCRHScheme>::evaluate(parameters, left.borrow(), right.borrow())
++    }
++}
++
++struct MerkleTreeParams;
++
++impl Config for MerkleTreeParams {
++    type Leaf = Vec<u8>;
++    type LeafDigest = Vec<u8>;
++    type LeafInnerDigestConverter = IdentityDigestConverter<Vec<u8>>;
++    type InnerDigest = Vec<u8>;
++    type LeafHash = LeafIdentityHasher;
++    type TwoToOneHash = Blake3Hasher;
++}
++
++type ColHasher = FieldToBytesHasher<Fr>;
++type BenchPC = QaLigeroPC<Fr, MerkleTreeParams, ColHasher>;
++
++fn main() {
++    let cli_log_max = env::args().nth(1).and_then(|value| value.parse().ok());
++    let log_min = env_usize("LOG_MIN_SIZE").unwrap_or(20);
++    let log_max = env_usize("LOG_MAX_SIZE").or(cli_log_max).unwrap_or(log_min);
++    let log_step = env_usize("LOG_STEP").unwrap_or(2);
++    let verify_warmups = env_usize("LIGERO_QA_VERIFY_WARMUPS").unwrap_or(1);
++    let verify_samples = env_usize("LIGERO_QA_VERIFY_SAMPLES").unwrap_or(5);
++    let verify_batch_size = env_usize("LIGERO_QA_VERIFY_BATCH_SIZE").unwrap_or(1);
++    assert!(log_max >= log_min);
++    assert!(log_step > 0);
++    assert!(verify_samples > 0);
++    assert!(verify_batch_size > 0);
++
++    println!(
++        "Ligero-style QA benchmark: threads={}, sizes=2^{}..2^{}, step={}, verify_warmups={}, verify_samples={}, verify_batch_size={}",
++        env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "unset".to_string()),
++        log_min,
++        log_max,
++        log_step,
++        verify_warmups,
++        verify_samples,
++        verify_batch_size,
++    );
++    for log_witness in (log_min..=log_max).step_by(log_step) {
++        run_one(
++            log_witness,
++            verify_warmups,
++            verify_samples,
++            verify_batch_size,
++        );
++    }
++}
++
++fn run_one(
++    log_witness: usize,
++    verify_warmups: usize,
++    verify_samples: usize,
++    verify_batch_size: usize,
++) {
++    let witness_len = 1usize
++        .checked_shl(log_witness as u32)
++        .expect("witness size overflows");
++    let mut rng = StdRng::seed_from_u64(0x4c49_4745_524f_5141 ^ log_witness as u64);
++    let setup_start = Instant::now();
++    let pp = QaLigeroPP::setup(witness_len, 2, 100, &mut rng).unwrap();
++    let setup_time = setup_start.elapsed();
++
++    assert_eq!(log_witness, 30);
++    let (coeffs, point, scale) = input_n30(0);
++    let eval_start = Instant::now();
++    let value = evaluate_row_major_mle(&coeffs, pp.n_rows, pp.n_cols, &point);
++
++    println!("claim_prepare_s={:.9}", eval_start.elapsed().as_secs_f64());
++    report_claim(value, scale);
++    let commit_start = Instant::now();
++    let (commitment, state) = BenchPC::commit_owned(&pp, coeffs, &(), &(), &()).unwrap();
++    let commit_time = commit_start.elapsed();
++
++    let mut open_sponge = BenchSponge::default();
++    let open_start = Instant::now();
++    let proof = BenchPC::open(&pp, &commitment, &point, &mut open_sponge, &state).unwrap();
++    let open_time = open_start.elapsed();
++    let proof_bytes = proof_size(&proof);
++
++    let verifier_time = benchmark_verifier(
++        &pp,
++        &commitment,
++        &point,
++        value,
++        &proof,
++        verify_warmups,
++        verify_samples,
++        verify_batch_size,
++    );
++    let mut wire=Vec::new();
++    proof.paths.serialize_compressed(&mut wire).unwrap();
++    proof.v.serialize_compressed(&mut wire).unwrap();
++    proof.columns.serialize_compressed(&mut wire).unwrap();
++    assert_eq!(wire.len(), proof_bytes);
++    println!("wire_root={} wire_blake3={} bytes={}", blake3::hash(&commitment.root), blake3::hash(&wire), wire.len());
++    let peak_mib = peak_memory_mib().unwrap_or(f64::NAN);
++
++    println!();
++    println!("Ligero-Style (QA Code) experiment for 2^{log_witness}");
++    println!("matrix shape: {} x {}", pp.n_rows, pp.n_cols);
++    println!("QA codeword rows: {}", commitment.n_ext_cols);
++    println!(
++        "QA relative distance: {:.12}",
++        pp.distance_bound.relative_distance
++    );
++    println!("queries: {}", pp.num_query);
++    println!("setup time: {}", format_duration(setup_time));
++    println!("commit time: {}", format_duration(commit_time));
++    println!("open time: {}", format_duration(open_time));
++    println!("proof size: {proof_bytes} bytes");
++    println!("median verifier time: {}", format_duration(verifier_time));
++    println!("peak memory: {peak_mib:.2} MiB");
++    println!(
++        "LIGERO_QA_CSV,$2^{{{log_witness}}}$,{witness_len},{:.9},{:.9},{:.6},{:.6},measured_end_to_end,{:.12},{},{},{},{},{:.6},{:.2}",
++        commit_time.as_secs_f64(),
++        open_time.as_secs_f64(),
++        proof_bytes as f64 / 1024.0,
++        verifier_time.as_secs_f64() * 1000.0,
++        pp.distance_bound.relative_distance,
++        pp.num_query,
++        pp.n_rows,
++        pp.n_cols,
++        commitment.n_ext_cols,
++        setup_time.as_secs_f64(),
++        peak_mib,
++    );
++}
++
++fn verify_once(
++    pp: &QaLigeroPP<Fr>,
++    commitment: &BrakedownCommitment<MerkleTreeParams>,
++    point: &[Fr],
++    value: Fr,
++    proof: &BrakedownProof<Fr, MerkleTreeParams>,
++) -> bool {
++    let mut sponge = BenchSponge::default();
++    BenchPC::verify(
++        pp,
++        commitment,
++        point,
++        value,
++        proof,
++        &mut sponge,
++        &(),
++        &(),
++        &(),
++    )
++    .unwrap()
++}
++
++fn benchmark_verifier(
++    pp: &QaLigeroPP<Fr>,
++    commitment: &BrakedownCommitment<MerkleTreeParams>,
++    point: &[Fr],
++    value: Fr,
++    proof: &BrakedownProof<Fr, MerkleTreeParams>,
++    warmups: usize,
++    samples: usize,
++    batch_size: usize,
++) -> Duration {
++    for _ in 0..warmups {
++        assert!(verify_once(pp, commitment, point, value, proof));
++    }
++    let mut measurements = Vec::with_capacity(samples);
++    for _ in 0..samples {
++        let start = Instant::now();
++        for _ in 0..batch_size {
++            assert!(verify_once(pp, commitment, point, value, proof));
++        }
++        measurements.push(start.elapsed().as_secs_f64() / batch_size as f64);
++    }
++    measurements.sort_by(f64::total_cmp);
++    Duration::from_secs_f64(measurements[measurements.len() / 2])
++}
++
++fn evaluate_row_major_mle(coeffs: &[Fr], n_rows: usize, n_cols: usize, point: &[Fr]) -> Fr {
++    let col_log = n_cols.ilog2() as usize;
++    let col_weights = tensor_vec(&point[..col_log]);
++    let row_weights = tensor_vec(&point[col_log..]);
++    #[cfg(feature = "parallel")]
++    {
++        (0..n_rows)
++            .into_par_iter()
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++    #[cfg(not(feature = "parallel"))]
++    {
++        (0..n_rows)
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++}
++
++fn tensor_vec<F: PrimeField>(values: &[F]) -> Vec<F> {
++    let mut layer = vec![F::one()];
++    for value in values {
++        let mut next = Vec::with_capacity(layer.len() * 2);
++        next.extend(layer.iter().map(|item| *item * (F::one() - *value)));
++        next.extend(layer.iter().map(|item| *item * *value));
++        layer = next;
++    }
++    layer
++}
++
++fn proof_size<F, C>(proof: &BrakedownProof<F, C>) -> usize
++where
++    F: PrimeField + CanonicalSerialize + Sync,
++    C: Config,
++    C::InnerDigest: CanonicalSerialize + Sync,
++    C::LeafDigest: CanonicalSerialize + Sync,
++{
++    let prefix_size = 24;
++    #[cfg(feature = "parallel")]
++    {
++        let path_size = proof
++            .paths
++            .par_iter()
++            .map(|path| path.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let v_size = proof
++            .v
++            .par_iter()
++            .map(|value| value.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let rows_size = proof
++            .columns
++            .par_iter()
++            .map(|row| {
++                8 + row
++                    .iter()
++                    .map(|value| value.serialized_size(Compress::Yes))
++                    .sum::<usize>()
++            })
++            .sum::<usize>();
++        prefix_size + path_size + v_size + rows_size
++    }
++    #[cfg(not(feature = "parallel"))]
++    {
++        let path_size = proof
++            .paths
++            .iter()
++            .map(|path| path.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let v_size = proof
++            .v
++            .iter()
++            .map(|value| value.serialized_size(Compress::Yes))
++            .sum::<usize>();
++        let rows_size = proof
++            .columns
++            .iter()
++            .map(|row| {
++                8 + row
++                    .iter()
++                    .map(|value| value.serialized_size(Compress::Yes))
++                    .sum::<usize>()
++            })
++            .sum::<usize>();
++        prefix_size + path_size + v_size + rows_size
++    }
++}
++
++fn env_usize(name: &str) -> Option<usize> {
++    env::var(name)
++        .ok()
++        .and_then(|value| value.parse::<usize>().ok())
++}
++
++fn peak_memory_mib() -> Option<f64> {
++    fs::read_to_string("/proc/self/status")
++        .ok()?
++        .lines()
++        .find_map(|line| line.strip_prefix("VmHWM:"))
++        .and_then(|value| value.split_whitespace().next())
++        .and_then(|value| value.parse::<f64>().ok())
++        .map(|kib| kib / 1024.0)
++}
++
++fn format_duration(duration: Duration) -> String {
++    format!("{:.6} s", duration.as_secs_f64())
++}
++
++// Added only to the disposable copies of the local comparison drivers.
++// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
++fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
++    use brakefold::qafold_short::{Mersenne127 as Base,ShortBaseField};
++    let n = 1usize << 30;
++    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
++    let mut witness = vec![Fr::from(0u64); n];
++    witness.par_chunks_mut(1 << 16).enumerate().for_each(|(idx, chunk)| {
++        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
++        for x in chunk { *x = sample(&mut rng); }
++    });
++    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
++    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
++    // For these fixed points none of the denominators vanishes. Match QAFold's
++    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
++    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
++    let mut point: Vec<Fr> = u.into_iter().rev().map(|x| x / (Fr::from(1u64) + x)).collect();
++    if quasar_rows > 0 { point.rotate_right(quasar_rows.ilog2() as usize); }
++    (witness, point, scale)
++}
++
++fn report_claim(value: Fr, scale: Fr) {
++    let mut claim = Vec::new();
++    (scale * value).serialize_compressed(&mut claim).unwrap();
++    assert_eq!(claim.len(), 16);
++    println!("monomial_claim={}", claim.iter().map(|x| format!("{x:02x}")).collect::<String>());
++    println!("actual_rayon_workers={}", rayon::current_num_threads());
++}
+--- a/brakefold/src/pc_brakedown.rs
++++ b/brakefold/src/pc_brakedown.rs
+@@ -757,0 +758,137 @@
++    /// Commits to every QA-encoded witness column and its Merkle tree.
++    pub fn commit_owned(
++        pp: &QaLigeroPP<F>,
++        coeffs: Vec<F>,
++        leaf_hash_param: &LeafParam<C>,
++        two_to_one_hash_param: &TwoToOneParam<C>,
++        col_hash_params: &H::Parameters,
++    ) -> Result<(BrakedownCommitment<C>, BrakedownCommitmentState<F, C, H>), Error> {
++        let matrix_len = pp
++            .n_rows
++            .checked_mul(pp.n_cols)
++            .ok_or(Error::EncodingError)?;
++        if coeffs.len() != matrix_len
++            || !pp.n_rows.is_power_of_two()
++            || !pp.n_cols.is_power_of_two()
++            || pp.code.message_len() != pp.n_rows
++        {
++            return Err(Error::EncodingError);
++        }
++
++        let encode_column = |col| {
++            let message = row_major_col(&coeffs, pp.n_rows, pp.n_cols, col);
++            let mut encoded = vec![F::zero(); pp.code.codeword_len()?];
++            encoded[..message.len()].copy_from_slice(&message);
++            pp.code.encode_in_place_serial(&mut encoded)?;
++            Ok(encoded)
++        };
++        #[cfg(feature = "parallel")]
++        let encoded_cols = (0..pp.n_cols)
++            .into_par_iter()
++            .map(encode_column)
++            .collect::<Result<Vec<_>, Error>>()?;
++        #[cfg(not(feature = "parallel"))]
++        let encoded_cols = (0..pp.n_cols)
++            .map(encode_column)
++            .collect::<Result<Vec<_>, Error>>()?;
++        let n_ext_cols = pp.code.codeword_len()?;
++        if !validate_encoded_cols(&encoded_cols, n_ext_cols, pp.n_cols) {
++            return Err(Error::EncodingError);
++        }
++
++        #[cfg(feature = "parallel")]
++        let leaves = (0..n_ext_cols)
++            .into_par_iter()
++            .map(|row| {
++                H::evaluate(col_hash_params, encoded_row(&encoded_cols, row))
++                    .map_err(|_| Error::HashingError)
++            })
++            .collect::<Result<Vec<_>, _>>()?;
++        #[cfg(not(feature = "parallel"))]
++        let leaves = (0..n_ext_cols)
++            .map(|row| {
++                H::evaluate(col_hash_params, encoded_row(&encoded_cols, row))
++                    .map_err(|_| Error::HashingError)
++            })
++            .collect::<Result<Vec<_>, _>>()?;
++
++        let mut merkle_leaves = leaves
++            .clone()
++            .into_iter()
++            .map(Into::into)
++            .collect::<Vec<C::Leaf>>();
++        let col_tree =
++            create_merkle_tree::<C>(&mut merkle_leaves, leaf_hash_param, two_to_one_hash_param)?;
++        let commitment = BrakedownCommitment {
++            n_rows: pp.n_rows,
++            n_cols: pp.n_cols,
++            n_ext_cols,
++            root: col_tree.root(),
++        };
++        let state = BrakedownCommitmentState {
++            coeffs,
++            encoded_cols,
++            leaves,
++            col_tree,
++        };
++        Ok((commitment, state))
++    }
++
++    /// Produces the Ligero-style row queries and Merkle authentication paths.
++    pub fn open_rows<S: CryptographicSponge>(
++        pp: &QaLigeroPP<F>,
++        commitment: &BrakedownCommitment<C>,
++        point: &[F],
++        sponge: &mut S,
++        state: &(Vec<F>, MerkleTree<C>),
++    ) -> Result<BrakedownProof<F, C>, Error> {
++        if commitment.n_rows != pp.n_rows
++            || commitment.n_cols != pp.n_cols
++            || commitment.n_ext_cols != pp.code.codeword_len()?
++            || state.0.len() != commitment.n_ext_cols * commitment.n_cols
++        {
++            return Err(Error::EncodingError);
++        }
++        let at = |i:usize| state.0[i*commitment.n_cols..(i+1)*commitment.n_cols].to_vec();
++        let (col_weights, _) = tensor(point, commitment.n_cols, commitment.n_rows)?;
++        absorb_serialized(sponge, &commitment.root)?;
++        sponge.absorb(&point.to_vec());
++        let v = row_major_col_mul(
++            &state.0[..commitment.n_rows * commitment.n_cols],
++            commitment.n_rows,
++            commitment.n_cols,
++            &col_weights,
++        );
++        sponge.absorb(&v);
++        let indices = get_indices_from_sponge(commitment.n_ext_cols, pp.num_query, sponge)?;
++
++        #[cfg(feature = "parallel")]
++        let proof_items = indices
++            .par_iter()
++            .map(|index| {
++                Ok((
++                    at(*index),
++                    state
++                        .1
++                        .generate_proof(*index)
++                        .map_err(|_| Error::TranscriptError)?,
++                ))
++            })
++            .collect::<Result<Vec<_>, _>>()?;
++        #[cfg(not(feature = "parallel"))]
++        let proof_items = indices
++            .iter()
++            .map(|index| {
++                Ok((
++                    at(*index),
++                    state
++                        .1
++                        .generate_proof(*index)
++                        .map_err(|_| Error::TranscriptError)?,
++                ))
++            })
++            .collect::<Result<Vec<_>, _>>()?;
++        let (columns, paths) = proof_items.into_iter().unzip();
++        Ok(BrakedownProof { paths, v, columns })
++    }
++
+--- a/brakefold/src/qafold/encoding/row_major.rs
++++ b/brakefold/src/qafold/encoding/row_major.rs
+@@ -14,14 +13,0 @@
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn project_rows(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+-    avx512::deferred::project_rows(entries, weights, column_sum)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn project_columns(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+-    avx512::deferred::project_columns(entries, weights, column_sum)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-#[path = "tiles.rs"]
+-mod tiles;
+@@ -299,20 +284,0 @@
+-/// A single vector has no outer column parallelism. Keep each final
+-/// 16K-element transform local, including its last three dimensions.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn wht_projection_512(values: &mut [F]) -> Result<(), Error> {
+-    if !values.len().is_power_of_two() || values.len() < 8 || !RowKernel::Avx512.supported() {
+-        return Err(Error::EncodingError);
+-    }
+-    let mut block = values.len();
+-    while block > 16384 {
+-        let lanes = 1usize << (block / 16384).trailing_zeros().min(4);
+-        wht_rows_upper_pass(values, block, lanes, RowKernel::Avx512, true);
+-        block /= lanes;
+-    }
+-    values.par_chunks_exact_mut(block).for_each(|tile| {
+-        // SAFETY: the kernel is available and each worker owns complete lanes.
+-        unsafe { avx512::deferred::transform(tile, 1, None) };
+-    });
+-    Ok(())
+-}
+-
+@@ -377 +342,0 @@
+-    tiles: [AtomicU64; 3],
+@@ -385 +350 @@
+-              input_drop: Option<Duration>, encoding_and_drop: Duration) {
++              input_drop: Duration, encoding_and_drop: Duration) {
+@@ -390,15 +355,2 @@
+-        if let Some(input_drop) = input_drop {
+-            eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
+-            eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+-        } else {
+-            eprintln!("[qa-encode-profile] stage=parity_finish scope=wall systematic_input=retained_until_open seconds={:.9}", encoding_and_drop.as_secs_f64());
+-        }
+-        if self.tiles[0].load(AtomicOrdering::Relaxed) > 0 {
+-            eprintln!("[qa-encode-profile] input_initialization_includes=transpose,systematic_hash,low_wht");
+-            for (label, time) in ["middle_wht", "high_wht_scale_wht", "middle_low_wht_and_parity_hash"]
+-                .iter().zip(&self.tiles)
+-            {
+-                eprintln!("[qa-encode-profile] stage={label} scope=wall seconds={:.9}", seconds(time));
+-            }
+-            return;
+-        }
++        eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
++        eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+@@ -729 +681 @@
+-    let mut output = initialize_columns_as_rows(code, message, cols, kernel, |_, _, _| Ok(()))?;
++    let mut output = initialize_columns_as_rows(code, message, cols, kernel)?;
+@@ -751,13 +703 @@
+-    #[cfg(target_arch = "x86_64")]
+-    let tiled = tiles::enabled(code, cols, kernel);
+-    let mut output = initialize_columns_as_rows(
+-        code, &message, cols, kernel, |row, systematic, _parity| {
+-            #[cfg(target_arch = "x86_64")]
+-            if tiled {
+-                tiles::start(_parity);
+-                return on_rows(row, systematic);
+-            }
+-            let _ = (row, systematic);
+-            Ok(())
+-        },
+-    )?;
++    let mut output = initialize_columns_as_rows(code, &message, cols, kernel)?;
+@@ -772,11 +712 @@
+-        || {
+-            #[cfg(target_arch = "x86_64")]
+-            if tiled {
+-                let parity = &mut output[code.message_len() * cols..];
+-                if let Some(profile) = &profile {
+-                    profile.systematic.store(true, AtomicOrdering::Relaxed);
+-                }
+-                return tiles::finish(parity, &code.alphas()[1], &on_rows, profile.as_ref());
+-            }
+-            encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref())
+-        },
++        || encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref()),
+@@ -786 +716 @@
+-        profile.report(code.message_len(), cols, initialization, Some(input_drop), joined_start.elapsed());
++        profile.report(code.message_len(), cols, initialization, input_drop, joined_start.elapsed());
+@@ -790,111 +719,0 @@
+-}
+-
+-/// Allocate capacity without populating pages. Large allocations request the
+-/// same Linux THP policy as the encoder. There is no fallback cost on failure
+-/// beyond the hint itself. QA_CODEWORD_HUGEPAGES=0 disables the hint.
+-pub fn buffer_with_capacity<T>(capacity: usize) -> Vec<T> {
+-    let mut buffer = Vec::<T>::with_capacity(capacity);
+-    let bytes = capacity * core::mem::size_of::<T>();
+-    // SAFETY: the fresh allocation owns the entire range. The helper reads
+-    // no bytes and only advises complete pages inside that range.
+-    unsafe {
+-        let _ = memory::advise_codeword_hugepages(buffer.as_mut_ptr().cast(), bytes);
+-    }
+-    buffer
+-}
+-
+-fn transpose_tile(
+-    message: &[F],
+-    rows: usize,
+-    cols: usize,
+-    start_row: usize,
+-    first: &mut [std::mem::MaybeUninit<F>],
+-) {
+-    debug_assert_eq!(first.len() % cols, 0);
+-    // Complete four adjacent 16-byte fields before moving to the
+-    // next row. Each source slice is sequential.
+-    for col in (0..cols).step_by(4) {
+-        if col + 4 <= cols {
+-            let i = col * rows + start_row;
+-            let len = first.len() / cols;
+-            let a = &message[i..i + len];
+-            let b = &message[i + rows..i + rows + len];
+-            let c = &message[i + 2 * rows..i + 2 * rows + len];
+-            let d = &message[i + 3 * rows..i + 3 * rows + len];
+-            for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+-                let dst = &mut row[col..col + 4];
+-                dst[0].write(a[j]);
+-                dst[1].write(b[j]);
+-                dst[2].write(c[j]);
+-                dst[3].write(d[j]);
+-            }
+-        } else {
+-            for column in col..cols {
+-                for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+-                    row[column].write(message[column * rows + start_row + j]);
+-                }
+-            }
+-        }
+-    }
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn can_keep_columns(code: &ShortQaCode<F>, cols: usize, kernel: RowKernel) -> bool {
+-    tiles::enabled(code, cols, kernel)
+-        && kernel.supported()
+-        && std::is_x86_feature_detected!("avx512ifma")
+-}
+-
+-/// The input already is the systematic codeword. Transpose each tile into the
+-/// future parity allocation, authenticate its rows, then overwrite just that
+-/// tile with the low WHT. All systematic callbacks finish before parity output.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn encode_parity_with<C>(
+-    code: &ShortQaCode<F>,
+-    message: &[F],
+-    cols: usize,
+-    kernel: RowKernel,
+-    on_rows: C,
+-) -> Result<Vec<F>, Error>
+-where
+-    C: Fn(usize, &[F]) -> Result<(), Error> + Sync,
+-{
+-    let rows = code.message_len();
+-    if !can_keep_columns(code, cols, kernel)
+-        || rows.checked_mul(cols) != Some(message.len())
+-        || rows.checked_mul(2) != Some(code.codeword_len()?)
+-    {
+-        return Err(Error::EncodingError);
+-    }
+-    let profile =
+-        (std::env::var("QA_COMMIT_PROFILE").as_deref() == Ok("1")).then(RowEncodeProfile::default);
+-    let start = profile.as_ref().map(|_| Instant::now());
+-    let mut parity = buffer_with_capacity::<F>(message.len());
+-    let tile_rows = stream_tile_rows(rows, cols);
+-    parity.spare_capacity_mut()[..message.len()]
+-        .par_chunks_mut(tile_rows * cols)
+-        .enumerate()
+-        .try_for_each(|(i, uninit)| {
+-            let offset = i * tile_rows;
+-            transpose_tile(message, rows, cols, offset, uninit);
+-            // SAFETY: transpose_tile initialized all complete rows of this
+-            // disjoint tile. F is Copy and an error leaves parity.len() at 0.
+-            let tile = unsafe {
+-                std::slice::from_raw_parts_mut(uninit.as_mut_ptr().cast::<F>(), uninit.len())
+-            };
+-            on_rows(offset, tile)?;
+-            tiles::start(tile);
+-            Ok::<(), Error>(())
+-        })?;
+-    // SAFETY: all chunks, including the last, have joined successfully.
+-    unsafe {
+-        parity.set_len(message.len());
+-    }
+-    let first = start.map(|t| t.elapsed());
+-    let next = profile.as_ref().map(|_| Instant::now());
+-    tiles::finish(&mut parity, &code.alphas()[1], &on_rows, profile.as_ref())?;
+-    if let (Some(p), Some(init), Some(t)) = (profile, first, next) {
+-        p.systematic.store(true, AtomicOrdering::Relaxed);
+-        p.report(rows, cols, init, None, t.elapsed());
+-    }
+-    Ok(parity)
+@@ -908 +726,0 @@
+-    finalize: impl Fn(usize, &[F], &mut [F]) -> Result<(), Error> + Sync,
+@@ -937 +755 @@
+-            .try_for_each(|(tile_index, (first, second))| {
++            .for_each(|(tile_index, (first, second))| {
+@@ -939,8 +757,8 @@
+-                transpose_tile(message, rows, cols, start_row, first);
+-                second.copy_from_slice(first);
+-                // SAFETY: the loop has written all columns of each row,
+-                // and the two disjoint tiles are owned by this worker.
+-                let first = unsafe { std::slice::from_raw_parts(first.as_ptr().cast::<F>(), first.len()) };
+-                let second = unsafe { std::slice::from_raw_parts_mut(second.as_mut_ptr().cast::<F>(), second.len()) };
+-                finalize(start_row, first, second)
+-            })?;
++                for column in 0..cols {
++                    for row in 0..first.len() / cols {
++                        let value = message[column * rows + start_row + row];
++                        first[row * cols + column].write(value);
++                        second[row * cols + column].write(value);
++                    }
++                }
++            });
+@@ -1080,49 +897,0 @@
+-        }
+-    }
+-
+-    #[cfg(target_arch = "x86_64")]
+-    #[test]
+-    fn deferred_tiles_match_scalar_at_limb_boundaries() {
+-        if !RowKernel::Avx512.supported() {
+-            return;
+-        }
+-        let mut rng = StdRng::seed_from_u64(0x5141_5449_4c45);
+-        let p = (1u128 << 127) - 1;
+-        let raw = [0, 1, (1 << 42) - 1, 1 << 42, (1 << 84) - 1, 1 << 84, p - 2, p - 1];
+-        for log in 6..=12 {
+-            let cols = 32;
+-            let mut v: Vec<_> = (0..cols * (1 << log))
+-                .map(|i| {
+-                    if i % cols >= 24 {
+-                        return F::rand(&mut rng);
+-                    }
+-                    let x = match i % cols / 8 {
+-                        0 => raw[i % 8],
+-                        1 => raw[(i + i / cols) % 8],
+-                        _ if (i / cols) % 2 == 0 => p - 1,
+-                        _ => 0,
+-                    };
+-                    F::new_unchecked(BigInt([x as u64, (x >> 64) as u64]))
+-                })
+-                .collect();
+-            let mut expected = v.clone();
+-            wht_rows(&mut expected, cols, RowKernel::Scalar).unwrap();
+-            if std::is_x86_feature_detected!("avx512ifma") {
+-                let scales: Vec<_> = (0..1 << log)
+-                    .map(|i| if i % 2 == 0 { v[(i / 2) % 8] } else { F::rand(&mut rng) })
+-                    .collect();
+-                let mut reference = expected.clone();
+-                for (row, alpha) in reference.chunks_exact_mut(cols).zip(&scales) {
+-                    for x in row {
+-                        *x *= *alpha;
+-                    }
+-                }
+-                wht_rows(&mut reference, cols, RowKernel::Scalar).unwrap();
+-                let mut fused = v.clone();
+-                // SAFETY: all required AVX-512 features are detected above.
+-                unsafe { avx512::deferred::transform(&mut fused, cols, Some(&scales)) };
+-                assert_eq!(fused, reference, "paired transform log={log}");
+-            }
+-            // SAFETY: CPU features and complete eight-column groups checked above.
+-            unsafe { avx512::deferred::transform(&mut v, cols, None) };
+-            assert_eq!(v, expected, "log={log}");
+@@ -1312,15 +1081,7 @@
+-// Quasar has 256 logical rows. Each of the four 64-wide panels uses
+-// the same low, middle and high butterflies as the current QAFold.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_project(input: &[F], width: usize, r: &[F], z: &[F]) -> (Vec<F>, Vec<F>) {
+-    avx512::deferred::quasar_project(input, width, r, z)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_parity<H, C>(
+-    input: &[F],
+-    scales: &[F],
+-    systematic: &mut [[u8; 32]],
+-    parity_leaves: &mut [[u8; 32]],
+-    hash: H,
+-    combine: C,
++
++// The direct opening consumes a native row-major input. Use the same streaming
++// SIMD encoder and leaf callback schedule as QAFold, including input release.
++// Both copies form the two systematic/parity work buffers, inside Commit.
++#[cfg(feature="parallel")]
++pub fn encode_direct_input<C>(
++    code: &ShortQaCode<F>, message: Vec<F>, cols: usize, on_rows: C,
+@@ -1328,3 +1089 @@
+-where
+-    H: Fn(usize, &[F], &mut [[u8; 32]]) + Sync,
+-    C: Fn([&[[u8; 32]]; 4], &mut [[u8; 32]]) + Sync,
++where C: Fn(usize, &[F]) -> Result<(), Error> + Sync,
+@@ -1332,74 +1091,10 @@
+-    const LOW: usize = 512;
+-    const PANEL: usize = 64;
+-    const TILE: usize = LOW * PANEL;
+-    let width = scales.len();
+-    if !RowKernel::Avx512.supported()
+-        || !std::is_x86_feature_detected!("avx512ifma")
+-        || !width.is_power_of_two()
+-        || !(1 << 12..=1 << 25).contains(&width)
+-        || width.checked_mul(256) != Some(input.len())
+-        || systematic.len() != width
+-        || parity_leaves.len() != width
+-    {
+-        return Err(Error::EncodingError);
+-    }
+-    let stride = width * PANEL;
+-    let mut parity = buffer_with_capacity::<F>(input.len());
+-    let [a, b, c, d]: [_; 4] = parity.spare_capacity_mut()[..input.len()]
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        systematic.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .enumerate()
+-        .for_each(|(i, (a, b, c, d, out))| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, tile) in [a, b, c, d].into_iter().enumerate() {
+-                let panel = &input[j * stride..(j + 1) * stride];
+-                transpose_tile(panel, width, PANEL, i * LOW, tile);
+-                // SAFETY: transpose_tile initialized this disjoint block in full.
+-                let block =
+-                    unsafe { std::slice::from_raw_parts_mut(tile.as_mut_ptr().cast::<F>(), TILE) };
+-                hash(j, block, &mut partial[j]);
+-                tiles::start(block);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    // SAFETY: every one of the four panels is tiled exactly. No references
+-    // into the spare capacity survive the parallel join.
+-    unsafe {
+-        parity.set_len(input.len());
+-    }
+-    parity
+-        .par_chunks_exact_mut(stride)
+-        .for_each(|panel| tiles::quasar_middle(panel, scales));
+-    let [a, b, c, d]: [_; 4] = parity
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        parity_leaves.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .for_each(|(a, b, c, d, out)| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, block) in [a, b, c, d].into_iter().enumerate() {
+-                tiles::start(block);
+-                hash(j, block, &mut partial[j]);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    Ok(parity)
+-}
++    let kernel = RowKernel::best_available();
++    let mut out: Vec<F> = message.par_iter().chain(message.par_iter()).copied().collect();
++    validate_stream_shape(code, message.len(), cols, out.len(), kernel)?;
++    let (_, encoded) = rayon::join(
++        || drop(message),
++        || encode_initialized_rows_with(code, cols, &mut out, kernel, &on_rows),
++    );
++    encoded?;
++    Ok(out)
++}

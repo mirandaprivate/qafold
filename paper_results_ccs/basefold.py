@@ -17,13 +17,13 @@ def main():
     exe,=[Path(d['executable']) for d in map(json.loads,result.stdout.splitlines()) if d.get('executable') and d['target']['name']==name]
     meta=dict(build=cmd,flags=env['RUSTFLAGS'],executable=sha(exe),
               compiler=subprocess.check_output(['rustc','-Vv'],cwd=src,text=True),
-              adapters=json.loads((src.parent/'adapters.json').read_text()),
-              sources_sha256=sha('sources.json'),lock_sha256=sha(src/'Cargo.lock'),virtual_limit_gib=335)
+              source_manifest='bf-inputs.json',
+              sources_sha256=sha('bf-inputs.json'),lock_sha256=sha(src/'Cargo.lock'),virtual_limit_gib=335)
     f=P/'basefold.json'
     if f.exists(): assert json.loads(f.read_text())==meta
     else: f.write_text(json.dumps(meta,indent=2,sort_keys=True)+'\n')
     start()
-    common=decode('qa64',(P/'qa64-1.log').read_text())['claim']
+    common=decode('owned',(P/'owned-1.log').read_text())['claim']
     cfg=dict(BASEFOLD_LOG_RATE=1,BASEFOLD_BASECODE_ROUNDS=6,BASEFOLD_NUM_ROUNDS=24,
              BASEFOLD_NUM_QUERIES=740,BASEFOLD_RS_BASECODE='true')
     resource.setrlimit(resource.RLIMIT_AS,(335<<30,335<<30))

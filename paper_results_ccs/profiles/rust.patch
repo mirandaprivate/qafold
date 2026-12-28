@@ -1,0 +1,309 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1240 +1239,0 @@
+- "blake3",
+@@ -1242 +1240,0 @@
+- "digest 0.10.7",
+@@ -2319 +2316,0 @@
+- "blake3",
+--- a/brakefold/src/mod.rs
++++ b/brakefold/src/mod.rs
+@@ -27 +26,0 @@
+-pub mod quasar;
+--- a/brakefold/src/utils.rs
++++ b/brakefold/src/utils.rs
+@@ -91,18 +90,0 @@
+-        Self::sample_with_seed(n_rows,n_cols,rng_seed)
+-    }
+-
+-    /// Quasar domain separation and digest. Other callers retain their seed.
+-    pub(crate) fn sample_quasar(n_rows:usize,n_cols:usize,seed:F)->Self {
+-        use fsproof::Blake3Digest;
+-        assert!(n_rows<=n_cols);
+-        let mut hasher = Blake3Digest::new();
+-        hasher.update(b"Quasar/SelectMat/full-field/blake3/v1");
+-        hasher.update(F::MODULUS_BIT_SIZE.to_le_bytes());
+-        for limb in seed.into_bigint().as_ref() {
+-            hasher.update(limb.to_le_bytes());
+-        }
+-        let rng_seed: [u8; 32] = hasher.finalize().into();
+-        Self::sample_with_seed(n_rows,n_cols,rng_seed)
+-    }
+-
+-    fn sample_with_seed(n_rows:usize,n_cols:usize,rng_seed:[u8;32])->Self {
+--- a/fsproof/Cargo.toml
++++ b/fsproof/Cargo.toml
+@@ -7,6 +7,4 @@
+-blake3 = "=1.8.5"
+-digest = "0.10"
+-mat = { path = "../mat", features = ["std", "parallel", "r1cs"] }
+-zktools = { path = "../plonkish/zktools" }
+-
+-ark-ff = { version = "^0.5.0", features = ["std", "parallel"] }
++mat = { path = "../mat", features = ["std", "parallel", "r1cs"] }
++zktools = { path = "../plonkish/zktools" }
++
++ark-ff = { version = "^0.5.0", features = ["std", "parallel"] }
+@@ -36 +34 @@
+-# Profiles are configured at workspace root
++# Profiles are configured at workspace root
+--- a/fsproof/src/lib.rs
++++ b/fsproof/src/lib.rs
+@@ -9,3 +8,0 @@
+-
+-mod blake3_digest;
+-pub use blake3_digest::Blake3Digest;
+--- a/poly-commit/Cargo.toml
++++ b/poly-commit/Cargo.toml
+@@ -13 +12,0 @@
+-blake3 = "=1.8.5"
+--- a/poly-commit/src/linear_codes/basefold/mod.rs
++++ b/poly-commit/src/linear_codes/basefold/mod.rs
+@@ -8,8 +7,0 @@
+-
+-use super::basefold_hash::{
+-    deterministic_table_point, hash_outputs, Transcript as BasefoldTranscript, QUASAR,
+-};
+-#[cfg(feature = "parallel")]
+-use crate::linear_codes::quasar::inline;
+-#[cfg(feature = "parallel")]
+-mod rounds;
+@@ -30,0 +23,5 @@
++use blake2::Blake2b;
++use digest::{
++    consts::{U32, U64},
++    Digest, FixedOutputReset,
++};
+@@ -32,0 +30,36 @@
++
++#[derive(Clone, Debug, Default)]
++struct ZktoolsBlake2sTranscript {
++    state: Blake2b<U32>,
++}
++
++impl ZktoolsBlake2sTranscript {
++    fn absorb_field<F: PrimeField>(&mut self, field: &F) {
++        Digest::update(&mut self.state, zktools_field_repr(field));
++    }
++
++    fn absorb_fields<F: PrimeField>(&mut self, fields: &[F]) {
++        for field in fields {
++            self.absorb_field(field);
++        }
++    }
++
++    fn squeeze_challenge<F: PrimeField>(&mut self) -> F {
++        let hash = self.state.finalize_fixed_reset();
++        Digest::update(&mut self.state, hash.as_slice());
++        F::from_le_bytes_mod_order(hash.as_ref())
++    }
++
++    fn squeeze_challenges<F: PrimeField>(&mut self, count: usize) -> Vec<F> {
++        (0..count).map(|_| self.squeeze_challenge()).collect()
++    }
++}
++
++fn zktools_field_repr<F: PrimeField>(field: &F) -> Vec<u8> {
++    let mut bytes = Vec::new();
++    for limb in field.into_bigint().as_ref() {
++        bytes.extend_from_slice(&limb.to_le_bytes());
++    }
++    bytes.truncate((F::MODULUS_BIT_SIZE as usize + 7) / 8);
++    bytes
++}
+@@ -471 +504 @@
+-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
++        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+@@ -477 +510 @@
+-            .unwrap_or(if QUASAR { 2 } else { 1 })
++            .unwrap_or(1)
+@@ -518 +551 @@
+-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
++        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+@@ -521 +554 @@
+-            .unwrap_or(if QUASAR { 2 } else { 1 })
++            .unwrap_or(1)
+@@ -659 +692 @@
+-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
++        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+@@ -662 +695 @@
+-            .unwrap_or(if QUASAR { 2 } else { 1 })
++            .unwrap_or(1)
+@@ -821 +854 @@
+-            let mut transcript = BasefoldTranscript::default();
++            let mut transcript = ZktoolsBlake2sTranscript::default();
+@@ -943 +976 @@
+-    H: CRHScheme + 'static,
++    H: CRHScheme,
+@@ -965 +997,0 @@
+-    let mut clock = Probe::new("bf_commit");
+@@ -967 +998,0 @@
+-    clock.lap("encode");
+@@ -969 +999,0 @@
+-    clock.lap("merkle");
+@@ -999 +1028,0 @@
+-    let mut clock = Probe::new("bf_encode");
+@@ -1001 +1029,0 @@
+-    clock.lap("reverse");
+@@ -1003 +1030,0 @@
+-    clock.lap("interpolate");
+@@ -1015 +1041,0 @@
+-    clock.lap("encode");
+@@ -1026 +1052 @@
+-    H: CRHScheme + 'static,
++    H: CRHScheme,
+@@ -1051 +1077 @@
+-    let mut transcript = BasefoldTranscript::default();
++    let mut transcript = ZktoolsBlake2sTranscript::default();
+@@ -1149 +1175 @@
+-    H: CRHScheme + 'static,
++    H: CRHScheme,
+@@ -1173 +1198,0 @@
+-    let mut clock = Probe::new("bf_open");
+@@ -1180,2 +1205 @@
+-    clock.lap("init");
+-    let mut transcript = BasefoldTranscript::default();
++    let mut transcript = ZktoolsBlake2sTranscript::default();
+@@ -1191 +1214,0 @@
+-    clock.lap("sumcheck");
+@@ -1215 +1237,0 @@
+-    clock.lap("initial_layer");
+@@ -1240 +1261,0 @@
+-    clock.lap("fold_layers");
+@@ -1342,0 +1364,17 @@
++}
++
++fn deterministic_table_point<F: PrimeField>(level: usize, index: usize) -> F {
++    let mut attempt = 0u64;
++    loop {
++        let mut hasher = Blake2b::<U64>::new();
++        hasher.update(b"poly-commit-basefold-deterministic-table-v1");
++        hasher.update((level as u64).to_le_bytes());
++        hasher.update((index as u64).to_le_bytes());
++        hasher.update(attempt.to_le_bytes());
++        let digest = hasher.finalize();
++        let point = F::from_le_bytes_mod_order(digest.as_ref());
++        if !point.is_zero() {
++            return point;
++        }
++        attempt = attempt.wrapping_add(1);
++    }
+@@ -1829,4 +1866,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && point.len() >= 15 {
+-        return rounds::eq_table(point);
+-    }
+@@ -1865,8 +1898,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && left.len() >= 32768 {
+-        return left
+-            .par_iter()
+-            .zip(right.par_iter())
+-            .map(|(&x, y)| x * y)
+-            .sum();
+-    }
+@@ -1898,8 +1923,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && evals.len() >= 32768 {
+-        evals
+-            .par_chunks_exact_mut(2)
+-            .with_min_len(512)
+-            .for_each(|v| v[1] -= v[0]);
+-        return;
+-    }
+@@ -1922,8 +1939,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && evals.len() >= 32768 {
+-        *evals = evals
+-            .par_chunks_exact(2)
+-            .map(|v| v[0] + challenge * v[1])
+-            .collect();
+-        return;
+-    }
+@@ -1938,4 +1947,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && evals.len() >= 32768 {
+-        return rounds::oracle(evals, eq);
+-    }
+@@ -1976,4 +1981,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && values.len() >= 32768 {
+-        return rounds::fold(table, values, challenge);
+-    }
+@@ -1992,5 +1993,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR && values.len() >= 32768 {
+-        *values = rounds::fold(table, values, challenge);
+-        return;
+-    }
+@@ -2211 +2208 @@
+-    H: CRHScheme + 'static,
++    H: CRHScheme,
+@@ -2216,6 +2212,0 @@
+-    #[cfg(feature = "parallel")]
+-    if QUASAR {
+-        if let Some(tree) = inline::try_tree::<F, H>(values) {
+-            return Ok(tree);
+-        }
+-    }
+@@ -2260,0 +2252,13 @@
++}
++
++fn hash_outputs<H>(left: &H::Output, right: &H::Output) -> H::Output
++where
++    H: CRHScheme,
++    H::Output: AsRef<[u8]> + From<Vec<u8>>,
++{
++    use blake2::{Blake2s256, Digest};
++
++    let mut hasher = Blake2s256::new();
++    hasher.update(left.as_ref());
++    hasher.update(right.as_ref());
++    H::Output::from(hasher.finalize().to_vec())
+@@ -2341,37 +2344,0 @@
+-
+-#[cfg(feature = "std")]
+-struct Probe {
+-    section: &'static str,
+-    mark: Option<std::time::Instant>,
+-}
+-#[cfg(feature = "std")]
+-impl Probe {
+-    fn new(section: &'static str) -> Self {
+-        Self {
+-            section,
+-            mark: (QUASAR && std::env::var("QUASAR_TIMING").as_deref() == Ok("1"))
+-                .then(std::time::Instant::now),
+-        }
+-    }
+-    fn lap(&mut self, stage: &'static str) {
+-        if let Some(t) = self.mark {
+-            eprintln!(
+-                "[quasar] section={} stage={} seconds={:.9}",
+-                self.section,
+-                stage,
+-                t.elapsed().as_secs_f64()
+-            );
+-            self.mark = Some(std::time::Instant::now());
+-        }
+-    }
+-}
+-
+-#[cfg(not(feature = "std"))]
+-struct Probe;
+-#[cfg(not(feature = "std"))]
+-impl Probe {
+-    fn new(_: &'static str) -> Self {
+-        Self
+-    }
+-    fn lap(&mut self, _: &'static str) {}
+-}
+--- a/poly-commit/src/linear_codes/mod.rs
++++ b/poly-commit/src/linear_codes/mod.rs
+@@ -30,4 +29,0 @@
+-// The two module scopes bind the shared BaseFold implementation to
+-// distinct, compile-time hash suites. Existing callers retain their roots.
+-#[path = "basefold/legacy_hash.rs"]
+-mod basefold_hash;
+@@ -35 +30,0 @@
+-pub mod quasar;

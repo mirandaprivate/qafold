@@ -1,0 +1,35 @@
+{
+  "host": "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz",
+  "lg": {
+    "LC_ALL": "C",
+    "LIGERO_QA_VERIFY_BATCH_SIZE": "1",
+    "LIGERO_QA_VERIFY_SAMPLES": "1",
+    "LIGERO_QA_VERIFY_WARMUPS": "0",
+    "LOG_MAX_SIZE": "30",
+    "LOG_MIN_SIZE": "30",
+    "LOG_STEP": "1",
+    "LOG_WITNESS": "30",
+    "OMP_DYNAMIC": "FALSE",
+    "OMP_NUM_THREADS": "32",
+    "RAYON_NUM_THREADS": "32"
+  },
+  "qa": {
+    "LC_ALL": "C",
+    "LOG_MAX_SIZE": "30",
+    "LOG_MIN_SIZE": "30",
+    "LOG_STEP": "1",
+    "LOG_WITNESS": "30",
+    "OMP_DYNAMIC": "FALSE",
+    "OMP_NUM_THREADS": "32",
+    "QAFOLD_COLUMNS": "64",
+    "QAFOLD_INDEX": "2",
+    "QAFOLD_RECURSIVE_INDEX": "2",
+    "QAFOLD_SHORT_VERIFY_BATCH_SIZE": "1",
+    "QAFOLD_SHORT_VERIFY_SAMPLES": "1",
+    "QAFOLD_SHORT_VERIFY_WARMUPS": "0",
+    "RAYON_NUM_THREADS": "32",
+    "SHORT_FIELD": "mersenne127",
+    "SHORT_SECURITY_BITS": "100",
+    "SHORT_WITNESS": "random"
+  }
+}

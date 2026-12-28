@@ -2,6 +2,30 @@
 #include "route.hpp"
 namespace {
 namespace spinfold {
+// Reuse the two vectors required by the generator proof to form the
+// adjoint B^T P^T H^T d. The Turbo outer routine reads groups of 256
+// coordinates at a stride of 260, with four words of padding.
+struct Adjoint {
+    V w, wh;
+    V apply(const Factors &f, const Sparse &d) {
+        namespace rs = spin::detail::rs8;
+        const auto &plan = *f.turbo;
+        static_assert(sizeof(rs::Block) == sizeof(F) && rs::groupStride == 260);
+        static_assert(alignof(Stripe) >= 64 && sizeof(Stripe) == 4 * sizeof(F));
+        check(plan.k == f.k && plan.groups * 256 == 2 * f.k, "Turbo adjoint dimensions");
+        wh = f.Ht(d.dense(2 * f.k));
+        w = f.route(wh, true);
+        auto tmp = std::make_unique_for_overwrite<Stripe[]>(plan.scratchBlocks() / 4);
+#pragma omp parallel for schedule(static)
+        for (size_t g = 0; g < plan.groups; ++g)
+            std::memcpy(tmp.get() + (rs::groupStride / 4) * g, &w[g * 256], 256 * sizeof(F));
+        V result(f.k);
+        rs::outerFast(reinterpret_cast<const rs::Block *>(tmp.get()),
+                      reinterpret_cast<rs::Block *>(result.data()), plan);
+        return result;
+    }
+};
+
 // A generator MLE has a tensor on both sides. A folded row check has a
 // sparse left side. Both use the same reduction and table opening protocol.
 struct TensorLeft {
@@ -9,7 +33,7 @@ struct TensorLeft {
     F eval(Pt z) const { return eq_pt(x, z); }
     V dense(size_t n) const {
         check(n == bit(x.size()), "tensor length");
-        return eq(x);
+        return selector(x);
     }
 };
 [[maybe_unused]] void left_coefficients(const Sparse &d, V &u) {
@@ -144,15 +168,20 @@ void inner(Channel &ch, const Info &info, const Factors *f, const Left &d, Pt z,
 // Its right argument is a tensor and the left argument is sparse.
 // Both the packet map and the outer are reduced at the SAME IP endpoint.
 template <class Left>
-Claims generator(Channel &ch, const Info &info, const Advice *a, const Left &d, Pt y, F target) {
+Claims generator(Channel &ch, const Info &info, const Advice *a, const Left &d, Pt y,
+                 F target, Adjoint adj = {}) {
     const Factors *f = a ? &a->f : nullptr;
     const size_t k = info.input;
     double started = now();
-    V w, wh, r;
+    auto &[w, wh] = adj;
+    V r;
     Outer outer(y.first(7));
     if (ch.prove) {
-        wh = f->Ht(d.dense(2 * k));
-        w = f->route(wh, true);
+        if (w.empty()) {
+            wh = f->Ht(d.dense(2 * k));
+            w = f->route(wh, true);
+        }
+        check(w.size() == 2 * k && wh.size() == 2 * k, "adjoint dimensions");
         r = outer.apply(*f, y.subspan(7));
     }
     auto split = one_ip(ch, target, lg(2 * k), move(w), move(r));

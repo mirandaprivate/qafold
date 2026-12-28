@@ -5,7 +5,7 @@
 #
 # Reproduce recorded paper tables and Figure 2:
 #   docker run --rm -v "$PWD/docker-out:/out" qafold-artifact \
-#     python3 -B paper_results_ccs/reproduce.py --out /out/ccs-replay
+#     python3 -B artifact/pcs_comparison/paper.py --out /out/ccs-replay
 #
 # Run functional QAFold smoke test (current BLAKE3 source):
 #   docker run --rm -v "$PWD/docker-out:/out" qafold-artifact \
@@ -55,4 +55,4 @@ RUN python3 -m venv "$VIRTUAL_ENV" \
 
 COPY . /workspace
 
-CMD ["python3", "-B", "paper_results_ccs/reproduce.py", "--out", "/tmp/ccs-replay"]
+CMD ["python3", "-B", "artifact/pcs_comparison/paper.py", "--out", "/tmp/ccs-replay"]

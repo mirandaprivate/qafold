@@ -1,0 +1,13 @@
+[package]
+name = "qafold-commit-comparison"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[[bench]]
+name = "comparison"
+path = "../aligned_baselines/bench.rs"
+harness = false

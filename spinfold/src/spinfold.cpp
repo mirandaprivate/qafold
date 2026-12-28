@@ -14,7 +14,7 @@ struct Model {
                   inputlog >= l[0] + 9,
               "input profile");
         for (size_t j = 0; j < depth(); ++j) {
-            check(enabled_size(l[j]), "unsupported Turbo SPIN size");
+            check(listed_size(l[j]), "length outside the finite Turbo SPIN distance table");
             if (j)
                 check(l[j] < l[j - 1], "non-decreasing sizes");
             if (prover || !reduced || j + 1 == depth())
@@ -43,14 +43,15 @@ struct Model {
     }
 };
 struct Secrets {
-    const Matrix &input;
+    Matrix input;
     double preprocessing_s = 0;
     vector<unique_ptr<Advice>> aux;
     vector<unique_ptr<Tree>> trees;
-    Secrets(Model &model, const Matrix &in) : input(in), aux(model.depth()), trees(model.depth()) {
+    Secrets(Model &model, Matrix &&in, bool split)
+        : input(move(in)), aux(model.depth()), trees(model.depth()) {
         for (size_t j = 0; j < model.depth(); ++j) {
             auto &p = model.code(j);
-            trees[j] = make_unique<Tree>(p, model.width(j), !j);
+            trees[j] = make_unique<Tree>(p, model.width(j), !j, !j && split);
             if (j && model.reduced) {
                 double started = now();
                 aux[j] = make_unique<Advice>(model.info[j], p);
@@ -89,10 +90,12 @@ void opening(Channel &c, const Model &p, const Statement &stmt, Secrets *sec) {
         t = now();
         // Prove the linear combination of whole columns before deriving
         // the Freivalds challenge. A merged assertion has weights (1, aux...).
-        V u(w + a);
+        V u(w + a), l;
         if (c.prove) {
-            V l = eq(left);
-            V b = first ? bit_left(sec->input, k, l) : f_left(witness, k, l);
+            l = selector(left);
+            V b = !first ? f_left(witness, k, l)
+                  : sec->trees[0]->split ? bit_left<32>(sec->input, k, l)
+                                          : bit_left(sec->input, k, l);
             if (a)
                 b = fused(b, bit_left(advice->bits, k, l));
             check(b.size() == u.size(), "projected width");
@@ -111,7 +114,9 @@ void opening(Channel &c, const Model &p, const Statement &stmt, Secrets *sec) {
         F folded = dot(r, u);
         V m;
         if (c.prove) {
-            m = first ? bit_right(sec->input, k, r) : f_right(witness, k, Pt(r).first(w));
+            m = !first ? f_right(witness, k, Pt(r).first(w))
+                : sec->trees[0]->split ? bit_right<32>(sec->input, k, r)
+                                        : bit_right(sec->input, k, r);
             if (a)
                 add(m, bit_right(advice->bits, k, Pt(r).subspan(w)));
         }
@@ -153,9 +158,15 @@ void opening(Channel &c, const Model &p, const Statement &stmt, Secrets *sec) {
         F claim = folded ^ dot(targets, sigma);
         t = now();
         V h;
+        Adjoint adj;
         if (c.prove) {
-            h = p.code(j).transpose(d.dense(2 * k));
-            add(h, eq(left));
+#if SPINFOLD_LANES
+            if (p.reduced && p.code(j).code.backend() == spin::Backend::Avx512)
+                h = adj.apply(sec->aux[j + 1]->f, d);
+            else
+#endif
+                h = p.code(j).transpose(d.dense(2 * k));
+            add(h, l);
         }
         // One inner-product sumcheck proves the desired MLE and all sampled
         // rows in random linear combination. The prover retains m for recursion.
@@ -171,7 +182,7 @@ void opening(Channel &c, const Model &p, const Statement &stmt, Secrets *sec) {
             g = c.send("generator claim", c.prove ? term.b[0] ^ identity : 0);
             check(mul(identity ^ g, value) == term.y, "sumcheck terminal");
             claims =
-                generator(c, p.info[j + 1], sec ? sec->aux[j + 1].get() : nullptr, d, point, g);
+                generator(c, p.info[j + 1], sec ? sec->aux[j + 1].get() : nullptr, d, point, g, move(adj));
         } else {
             // Diagnostic direct verifier. Its top-level linear computation
             // is intentionally excluded from the reduced variant.
@@ -211,14 +222,17 @@ void validate(const Profile &p) {
     check(dot(x, p.transpose(y)) == dot(p.forward(x), y), "SPIN adjoint");
 }
 int run_benchmark(int argc, char **argv) {
-    check(argc >= 7, "usage: spinfold direct|spinfold log_bits trial check|time log_K_top log_K_1 "
+    check(argc >= 7, "usage: spinfold direct|spinfold log_bits trial check|time|time512 log_K_top log_K_1 "
                      "[log_K_2 ...]");
     bool reduce = string(argv[1]) == "spinfold", test = string(argv[4]) == "check";
-    check((reduce || string(argv[1]) == "direct") && (test || string(argv[4]) == "time"), "mode");
+    const bool wide_control = string(argv[4]) == "time512";
+    check((reduce || string(argv[1]) == "direct") && (test || string(argv[4]) == "time" || wide_control),
+          "mode");
     unsigned n = std::stoul(argv[2]), trial = std::stoul(argv[3]);
     vector<unsigned> levels;
     for (int i = 5; i < argc; ++i)
         levels.push_back(std::stoul(argv[i]));
+    check(!wide_control || levels.front() == 24, "time512 is the K=2^24 control");
     double started = now();
     Model pp(reduce, n, levels, true), vk(reduce, n, levels, false);
     auto setup_codes = now() - started;
@@ -230,7 +244,9 @@ int run_benchmark(int argc, char **argv) {
     stmt.y = evaluate(ref, s);
     double claim_s = now() - started;
     started = now();
-    Secrets sec(pp, s.input);
+    // Packing is a local implementation choice. It never enters the transcript.
+    const bool split = levels.front() == 24 && !wide_control;
+    Secrets sec(pp, move(s.input), split);
     vk.info = pp.info;
     double setup = now() - started + setup_codes;
     if (test)
@@ -243,7 +259,7 @@ int run_benchmark(int argc, char **argv) {
     Channel ch(true, wire);
     Tree &tree = *sec.trees[0];
     double a = now();
-    stmt.root = tree.commit(pp.code(0), s.input, {});
+    stmt.root = tree.commit_input(pp.code(0), sec.input);
     double b = now();
     opening(ch, pp, stmt, &sec);
     double e = now();
@@ -299,6 +315,8 @@ int run_benchmark(int argc, char **argv) {
               << "\",\"threads\":" << omp_get_max_threads() << ",\"log_bits\":" << n
               << ",\"encode_workers\":" << tree.encode_workers
               << ",\"encode_stripes\":" << tree.lanes()
+              << ",\"encode_width_bits\":" << tree.stride() * 8
+              << ",\"pack_input_s\":" << tree.pack_s
               << ",\"listed_lengths\":"
               << (std::all_of(levels.begin(), levels.end(), listed_size) ? "true" : "false")
               << ",\"trial\":" << trial << ",\"log_k\":[";

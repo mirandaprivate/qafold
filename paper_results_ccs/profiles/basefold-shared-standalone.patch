@@ -1,0 +1,17 @@
+--- a/brakefold/src/qafold/pcs/merged/protocol.rs
++++ b/brakefold/src/qafold/pcs/merged/protocol.rs
+@@ -192 +191,0 @@
+-                systematic_columns: None,
+@@ -627 +626 @@
+-            || !cache.valid_top(top_rows, top_cols)
++            || cache.encoded_entries.len() != cache.n_ext_rows * top_cols
+@@ -638 +637,8 @@
+-        let opening_vector = cache.project_systematic(top_rows, top_cols, &row_weights, true)?;
++        let opening_vector = base_systematic_row_projection_with_layout::<B>(
++            &cache.encoded_entries,
++            cache.n_ext_rows,
++            top_rows,
++            top_cols,
++            &row_weights,
++            cache.row_major,
++        )?;

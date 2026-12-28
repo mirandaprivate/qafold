@@ -6,9 +6,9 @@ from audit import ROOT, write_csv
 
 MIB=1<<20
 NAMES={
- 'qa64':'QAFold (t = 64)', 'direct':'Ligero-QA, fused', 'owned':'Ligero-QA, owned input',
+ 'qa64':'QAFold (t = 64)', 'direct':'Ligero-QA, shared WHT', 'owned':'Ligero-QA, owned input',
  'b3':'Ligero-QA, buffered', 'ligero':'Ligero-QA, BLAKE2s', 'brakedown':'Brakedown',
- 'quasar':'Quasar', 'qcached':'Quasar, cached', 'basefold':'BaseFold-RS',
+ 'basefold':'BaseFold-RS',
  'hyperfold-qa':'HyperFold-QA','beep-qa':'HyperFold-QA, BEEP',
  'hyperfold-rs':'HyperFold-RS','beep-rs':'HyperFold-RS, BEEP',
  'gust-m127-inflated':'Gust-QA, inflated','gust-m127-fixed':'Gust-QA, fixed',
@@ -28,15 +28,18 @@ NAMES={
  'bolt-xor':'Bolt-max','bolt32':'Bolt-min','lightning':'Lightning','blaze':'Blaze64'
 }
 SECTIONS={
- 'm127':['qa64','direct','owned','b3','ligero','brakedown','quasar','qcached','basefold',
+ 'm127':['qa64','direct','owned','b3','ligero','brakedown','basefold',
          'hyperfold-qa','beep-qa','hyperfold-rs','beep-rs','gust-m127-inflated','gust-m127-fixed','brakingbase'],
  'binary':['spinfold','flock','tensor-binius','p3-whir','p3-fri','spin-imt','spin-turbo','castor','binary-hyperfold','gust-binary128-inflated','gust-binary128-fixed'],
  'other':['bitz','la-clear','la-bd','sift-2','sift-4','deepfold','whir','zeromorph_fri'],
  'context':['reedweave-ub','reedweave-jb','ligerito','binius64','facs-brakedown','facs-qa',
             'tensorswitch-brakedown','tensorswitch-qa','bolt-xor','bolt32','lightning','blaze']
 }
-ORDER=sum(SECTIONS.values(),[])
-assert len(ORDER)==len(set(ORDER))==len(NAMES) and set(ORDER)==set(NAMES)
+# The six-trial studies supply these rows directly to pcs_comparison.
+PAIRED = {'qa64','direct','spinfold','spin-imt','spin-turbo','castor'}
+BASELINES = {group:[k for k in keys if k not in PAIRED] for group,keys in SECTIONS.items()}
+ORDER=sum(BASELINES.values(),[])
+assert len(ORDER)==len(set(ORDER))==len(NAMES)-len(PAIRED) and set(ORDER)==set(NAMES)-PAIRED
 # A packed symbol is a native input, even when the equivalent payload contains 2^37 bits.
 def specs(n):
     if n.startswith('bolt'):return 'B32',32,32
@@ -78,10 +81,11 @@ def merged(strict=True,data=ROOT/'data'):
         r.update(origin='fresh' if n in names else 'archive',representation=label,
                  input_bytes=raw,element_bits=bits,target_k=target)
     allrows=fresh+archived
+    assert {r['scheme'] for r in allrows} <= set(ORDER)
     estimates,diag=project.project(allrows,strict)
     target_rows={}
     anchors=[]
-    for group,keys in SECTIONS.items():
+    for group,keys in BASELINES.items():
         for n in keys:
             d=[r for r in allrows if r['scheme']==n]
             if not d and not strict:continue
@@ -103,7 +107,7 @@ def merged(strict=True,data=ROOT/'data'):
                 r=dict(scheme=n,k=k,status='measured',workers=d[0]['workers'],**audit.stats(d))
                 if strict:assert r['reps']==(1 if n=='facs-brakedown' else 3),n
             if n=='blaze':
-                # Diagnostic timer only. The historical driver did not assert acceptance.
+                # The Blaze driver did not check acceptance.
                 r['verifier_ms']=None
             r.update(label=NAMES[n],group=group,origin=d[0]['origin'],scope=d[0]['scope'],
                 representation=label,element_bits=bits,input_gib=2**k*bits/2**33,size_basis=size_basis(n))
@@ -165,7 +169,6 @@ def export(out,strict=True,data=ROOT/'data'):
     out.mkdir(parents=True,exist_ok=True)
     write_csv(out/'trials.csv',records)
     write_csv(out/'processes.csv',procs)
-    write_csv(out/'schedule.csv',levels)
     write_csv(out/'measured.csv',anchors)
     write_csv(out/'projection-diagnostics.csv',diag)
     write_csv(out/'comparison.csv',list(table.values()))

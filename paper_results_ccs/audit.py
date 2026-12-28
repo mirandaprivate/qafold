@@ -14,7 +14,7 @@ FIXED=(*native.order,'basefold')
 GUST=tuple('gust-'+f+'-'+r for f in ['m127','binary128'] for r in ['inflated','fixed'])
 GOLD=rs_runs.SIFT+rs_runs.RW
 COLUMNS=['claim_prepare_s','with_claim_s','wire_open_bytes','setup_s','commit_s','open_s','prover_s','first_s','cm_bytes','proof_bytes','verifier_ms','native_bytes']
-BINARY=('castor','binary-hyperfold','ligerito','flock','bolt-xor','bolt32','binius64','p3-whir','p3-fri','tensor-binius','bitz')
+BINARY=('binary-hyperfold','ligerito','flock','bolt-xor','bolt32','binius64','p3-whir','p3-fri','tensor-binius','bitz')
 def read(f):return json.loads(f.read_text())
 def write_csv(f,rows,columns=None):
     assert rows
@@ -70,25 +70,38 @@ def check_build(data,scheme,tag):
         machine=(data/'machine.txt').read_text()
         values={p:h for h,p in re.findall(r'^([0-9a-f]{64})  (\S+)$',machine,re.M)}
         assert values['src/interleave.c']==sha(ROOT/'interleave.c')
-        assert values['src/Cargo.lock']==read(ROOT/'sources.json')['Cargo.lock']
+        import integrity
+        assert values['src/Cargo.lock']==integrity.profile('standalone')['Cargo.lock']
         assert values['hf/Cargo.lock']==locks['hf/Cargo.lock']
         assert exe==values['hf/target/release/bench']
     elif scheme in FIXED:
         m=read(data/('basefold.json' if scheme=='basefold' else 'native.json'))
-        assert m['sources_sha256']==sha(ROOT/'sources.json')
-        assert m['lock_sha256']==read(ROOT/'sources.json')['Cargo.lock']
+        import integrity
+        kind = 'basefold' if scheme=='basefold' else 'standalone'
+        if 'source_manifest' in m:
+            assert m['source_manifest']==('bf-inputs.json' if scheme=='basefold' else 'native-inputs.json')
+            inputs=json.dumps(integrity.profile(kind), indent=2, sort_keys=True)+'\n'
+            assert m['sources_sha256']==hashlib.sha256(inputs.encode()).hexdigest()
+        else:
+            assert m['sources_sha256']==integrity.receipt('native')
+            for filename, digest in m['adapters'].items():
+                if filename=='brakefold/Cargo.toml' or filename.endswith('_qa_rows.rs'):continue
+                assert digest==integrity.profile(kind)[filename]
+        assert m['lock_sha256']==integrity.profile(kind)['Cargo.lock']
         assert m['flags']=='-C target-cpu=native'
         if scheme=='basefold':
             assert exe==m['executable']
             assert env['BASEFOLD_NUM_QUERIES']=='740' and env['BASEFOLD_LOG_RATE']=='1'
             assert env['BASEFOLD_BASECODE_ROUNDS']=='6' and env['BASEFOLD_RS_BASECODE']=='true'
-        else:assert exe==m['binaries']['quasar' if scheme=='qcached' else scheme]
+        else:assert exe==m['binaries'][scheme]
     elif scheme=='spinfold':
         spinfold_audit.check_build(data,tag)
     elif scheme.startswith('spin-'):
         m=read(data/'spin-build.json')
         assert m['executable_sha256']==exe and m['driver_sha256']==sha(ROOT/'drivers/spin/spin_pcs.cpp')
-        assert m['build_py_sha256']==sha(ROOT/'drivers/spin/build.py') and m['runner_sha256']==sha(ROOT/'spin_runs.py')
+        import integrity
+        runner=integrity.receipt('spin') if integrity.recorded(data,'spin-build.json') else sha(ROOT/'spin_runs.py')
+        assert m['build_py_sha256']==sha(ROOT/'drivers/spin/build.py') and m['runner_sha256']==runner
         assert m['revision']==read(ROOT/'revisions.json')['spin-src'][1]
         assert m['upstream_sha256']=='2c562c7b8a275499a5405a59ea1bd6a9c5dd03b98c07541fefd2589fae01c518'
         assert m['blake3_crate_sha256']=='0aa83c34e62843d924f905e0f5c866eb1dd6545fc4d719e803d9ba6030371fce'
@@ -133,7 +146,7 @@ def check_build(data,scheme,tag):
             assert m['julia_driver']==sha(ROOT/'ligerito.jl')
             assert m['julia_manifest']==locks['binary/julia/source/Manifest.toml']
             return
-        dirs={'castor':'Castor','binary-hyperfold':'binary-hyperfold','flock':'upstream-flock',
+        dirs={'binary-hyperfold':'binary-hyperfold','flock':'upstream-flock',
               'binius64':'binius2','bolt-xor':'bolt-rs','bolt32':'bolt-rs'}
         name=dirs[scheme]
         b=m['build'][name]
@@ -196,8 +209,8 @@ def hf_rows(data,tag):
     return out
 
 def local(log,name,i):
-    ev=0 if name=='qa64' else float(re.search(r'^claim_prepare_s=([0-9.]+)$',log,re.M)[1])
-    assert name=='qa64' or ev>0
+    ev=float(re.search(r'^claim_prepare_s=([0-9.]+)$',log,re.M)[1])
+    assert ev>0
     if name=='basefold':
         assert 'actual_rayon_workers=32' in log
         claim=re.search(r'^monomial_claim=([0-9a-f]{32})$',log,re.M)[1]
@@ -238,7 +251,6 @@ def collect(data=ROOT/'data',strict=True):
     if not __debug__:raise SystemExit('Use Python without -O.')
     processes={}
     allrows=[]
-    schedules=[]
     refs=profiles()
     def add(tag,scheme,k,rows,bits,scope='pcs'):
         if tag not in processes:
@@ -270,11 +282,9 @@ def collect(data=ROOT/'data',strict=True):
             meta=read(data/(tag+'.json'))
             if name!='basefold':
                 assert all(meta['env'][k]==str(v) for k,v in native.config(name).items())
-            if name=='qa64':schedules.append(check_schedule(log))
             add(tag,name,30,[local(log,name,i)],128)
-    if schedules:assert all(u==schedules[0] for u in schedules)
     assert len({r['claim'] for r in allrows if 'claim' in r})<=1
-    for group in [('b3','direct','owned'),('quasar','qcached'),('qa64',),('basefold',),('ligero',),('brakedown',)]:
+    for group in [('b3','owned'),('basefold',),('ligero',),('brakedown',)]:
         keys={(r['proof_hash'],r.get('cm_hash'),r['proof_bytes']) for r in allrows if r['scheme'] in group}
         assert len(keys)<=1,(group,keys)
     for name in BINARY:
@@ -284,7 +294,7 @@ def collect(data=ROOT/'data',strict=True):
                     tag=f'bitz-{k}-{i}'
                     if ready(tag):add(tag,name,k,[extra_runs.bitz(tag,data)],1,'integer')
             continue
-        one=name in ['castor','binary-hyperfold','ligerito']
+        one=name in ['binary-hyperfold','ligerito']
         for i in ([None] if one else range(4)):
             k,bits=(37,1) if name in ('flock','p3-whir','p3-fri','tensor-binius','binius64') else (32,32) if name.startswith('bolt') else (30,128)
             tag=name if one else f'{name}-{i}'
@@ -292,7 +302,6 @@ def collect(data=ROOT/'data',strict=True):
             if name.startswith('p3-'):rows=[boolean_runs.decode(tag,data)]
             elif name=='tensor-binius':rows=[classic_runs.decode(tag,data)]
             else:rows=binary_runs.rows(tag,data)
-            if name=='castor':assert all(t['native_bytes']==refs[name]['total_bytes'] for t in rows)
             if name=='binary-hyperfold':
                 # The published run uses primal-dual. The analytic check is separate.
                 if strict:
@@ -302,30 +311,12 @@ def collect(data=ROOT/'data',strict=True):
                            t['wire_open_bytes']>=t['proof_bytes']>0 for t in rows)
             scope={'ligerito':'encoding','binius64':'trace'}.get(name,'commit_only' if name.startswith('bolt') else 'pcs')
             add(tag,name,k,rows,bits,scope)
-    spin_primary=[]
-    for tag,argv,cores in spin_runs.cases():
-        if (int(argv[2]),int(argv[3]),cores)!=spin_runs.PRIMARY or not ready(tag):continue
-        d=spin_runs.decode((data/(tag+'.log')).read_text(),argv,cores)
-        spin_primary.append(d)
-        row={k:d[k] for k in ('setup_s','commit_s','open_s','prover_s','verifier_ms','claim','cm_hash','proof_hash','proof_bytes')}
-        row.update(rep=d['trial'],cm_bytes=32,wire_open_bytes=d['proof_bytes'],native_bytes=d['proof_bytes']+32,
-                   claim_prepare_s=d['claim_s'],with_claim_s=d['claim_s']+d['prover_s'],first_s=d['setup_s']+d['prover_s'])
-        add(tag,'spin-'+d['profile'],d['log_bits'],[row],1)
-    spin_runs.compare(spin_primary)
-    if strict:assert len(spin_primary)==8 and (data/'spin.done').is_file()
-    turbo={d['trial']:d for d in spin_primary if d['profile']=='turbo'}
-    for tag,argv in spinfold_runs.cases():
-        if argv[1]!='spinfold' or argv[5]!=str(spinfold_runs.KS[0]) or not ready(tag):continue
-        d=spinfold_runs.decode(read(data/(tag+'.log')),argv)
-        row=spinfold_audit.primary_row(d,turbo[d['trial']])
-        add(tag,'spinfold',d['log_bits'],[row],1)
-    if strict:assert (data/'spinfold.done').is_file()
     for name in GUST:
         for k in [24,26,28]:
             for i in (range(4) if 'binary' in name else [None]):
                 tag=f'{name}-{k}'+('' if i is None else f'-{i}')
                 if ready(tag):add(tag,name,k,gust_runs.decode(tag,data),128)
-    for k in [18,20,22,24]:
+    for k in [20,22,24]:
         tag=f'labinius-{k}'
         if ready(tag):
             for name,r in zip(['la-clear','la-bd'],extra_runs.la(tag,data)):add(tag,name,k,[r],162,'lattice')
@@ -344,15 +335,15 @@ def collect(data=ROOT/'data',strict=True):
     annotate_load(data,procs)
     primary=[r for r in allrows if r['rep']!=0]
     if strict:
-        for name in (*HYPER,*FIXED,*BINARY,*GUST,*GOLD,'spin-imt','spin-turbo','spinfold'):
+        for name in (*HYPER,*FIXED,*BINARY,*GUST,*GOLD):
             for k in ([24,26,28] if name in GUST else [31,33,35] if name=='bitz' else [None]):
                 assert sorted(r['rep'] for r in primary if r['scheme']==name and (not k or r['k']==k))==[1,2,3],name
         assert all((data/(f+'.done')).exists() for f in ['hf','native','bf','binary','gust','boolean','additional','rs','classic'])
-    return primary,procs,(schedules[0] if schedules else [])
+    return primary,procs,[]
 
 if __name__=='__main__':
     a,p,q=collect(strict=False)
     print(len(a),'measured samples,',len(p),'audited processes,',len(q),'levels')
-    for n in (*HYPER,*native.order,'basefold',*BINARY,*GOLD,'spinfold'):
+    for n in (*HYPER,*native.order,'basefold',*BINARY,*GOLD):
         rows=[r for r in a if r['scheme']==n]
         if rows:print(n,len(rows),stats(rows)['prover_s'])

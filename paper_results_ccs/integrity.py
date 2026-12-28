@@ -1,6 +1,6 @@
 """Verify the distributed record bundle and the native code closure."""
 from pathlib import Path
-import hashlib, json, re, sys
+import hashlib, json, re, runpy, shutil, subprocess, tempfile
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
 
@@ -22,37 +22,103 @@ def inventory():
         if name in records or not re.fullmatch('[0-9a-f]{64}',h) or not p.is_file() or sha(p)!=h:
             raise ValueError('Missing, duplicate or changed file '+name)
         records[name]=h
-    if not {'sources.json','spinfold-sources.json','archive/sources.json','reproduce.py','data/machine.txt','published/goldilocks.csv','diagnostics/analytic/binary-schedule.json'}<=set(records):
+    required = {'sources.json','profiles/inputs.json','archive/sources.json','reproduce.py',
+                'data/machine.txt','published/goldilocks.csv','diagnostics/analytic/binary-schedule.json'}
+    if not required <= set(records):
         raise ValueError('Incomplete release manifest')
     # A partial download or an extra log cannot silently change a table.
-    for group in ('data','published','archive','drivers','diagnostics'):
+    for group in ('profiles','data','published','archive','drivers','diagnostics'):
         actual={f.relative_to(HERE).as_posix() for f in (HERE/group).rglob('*') if f.is_file() and '__pycache__' not in f.parts}
         if actual!={k for k in records if k.startswith(group+'/')}:
             raise ValueError('Unexpected inventory in '+group)
-    spinfold_sources()
+    sources()
     return records
 
+def _read_sources(name):
+    return json.loads((HERE / name).read_text(encoding='utf-8'))
+
+
+def fingerprint(files):
+    return hashlib.sha256(json.dumps(files,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+
 def sources(repo=ROOT):
-    declared=json.loads((HERE/'sources.json').read_text())
-    for name,h in declared.items():
-        if sha(safe(repo,name))!=h:raise ValueError('Source mismatch in '+name)
-    sys.path.insert(0,str(repo/'artifact'))
-    import qafold_run
-    found={k:v for k,v in qafold_run.source_hashes().items() if not k.startswith('.cargo/')}
-    if found!=declared:
-        raise ValueError('The native source list has changed. Use the recorded revision.')
-    return declared
+    """Bind every Cargo input and the native SPINFold sources to the release."""
+    expected = _read_sources('sources.json')
+    helper = safe(repo,'artifact/qafold_run.py')
+    if sha(helper) != expected['artifact/qafold_run.py']:
+        raise ValueError('Changed build helper')
+    find = runpy.run_path(str(helper))['source_hashes']
+    found = {k:v for k,v in find().items() if not k.startswith('.cargo/')}
+    spin = [repo/'spinfold/bench.py', *(repo/'spinfold/src').rglob('*')]
+    found.update({f.relative_to(repo).as_posix():sha(f) for f in spin if f.is_file()})
+    if found != expected:
+        diff = sorted(k for k in found.keys()|expected.keys() if found.get(k)!=expected.get(k))
+        raise ValueError('Source mismatch: '+', '.join(diff[:8]))
+    for k in found:
+        safe(repo,k)
+    return found
 
 
-def spinfold_sources(repo=ROOT):
-    """Keep the original QAFold source fingerprints independent of the C++ driver."""
-    declared=json.loads((HERE/'spinfold-sources.json').read_text())
-    base=repo/'spinfold'
-    names={'spinfold/'+n for n in ('Cargo.lock','Cargo.toml','bench.rs','bench.py','README.md','tests/compare_commit.cpp')}
-    names.update(f.relative_to(repo).as_posix() for f in (base/'src').rglob('*')
-                 if f.is_file() and '__pycache__' not in f.parts)
-    if set(declared)!=names or not {'spinfold/src/spinfold.cpp','spinfold/src/build.sh'}<=names:
-        raise ValueError('Unexpected SPINFold source inventory')
-    for name,h in declared.items():
-        if sha(safe(repo,name))!=h:raise ValueError('Source mismatch in '+name)
-    return declared
+def recorded(data, name):
+    """Recognize an exact build receipt even when checked from a copy."""
+    return sha(data/name) == sha(HERE/'data'/name)
+
+
+def receipt(name):
+    return _read_sources('profiles/inputs.json')['receipts'][name]
+
+
+def benchmark_receipt(native):
+    """Bind the two measured targets to the full source list in their build record."""
+    metadata=_read_sources('profiles/inputs.json')['benchmark_metadata']
+    # The release changed benchmark registrations outside the two targets.
+    if set(native) & set(metadata) != {'brakefold/Cargo.toml','plonkish/benchmark/Cargo.toml',
+                                       'plonkish/benchmark/src/lib.rs','poly-commit/Cargo.toml'}:
+        raise ValueError('Unexpected benchmark metadata')
+    digest=fingerprint({**native,**metadata})
+    if digest!=receipt('benchmark'):
+        raise ValueError('Measured benchmark sources do not match')
+    return digest
+
+
+def _config(name):
+    return _read_sources('profiles/inputs.json')['profiles'][name]
+
+
+def profile(name):
+    """Hashes of the exact sources compiled for one paper target."""
+    spec = _config(name)
+    spin = spec['group']=='spin'
+    inputs = {k:h for k,h in _read_sources('sources.json').items()
+              if k.startswith('spinfold/') == spin and k not in spec['exclude']}
+    inputs.update(spec['inputs'])
+    if fingerprint(inputs)!=spec['sha256']:
+        raise ValueError('Incomplete build profile '+name)
+    return inputs
+
+
+def spinfold_sources():
+    return profile('layout')
+
+
+def materialize(name, dst, repo=ROOT):
+    """Apply only the differences for this experiment in a new build directory."""
+    dst = dst.resolve()
+    if dst.is_relative_to(repo) or not __debug__:
+        raise ValueError('Use a new, external build directory and enable assertions.')
+    spec = _config(name)
+    expected = profile(name)
+    available = sources(repo)
+    dst.mkdir(parents=True)
+    for key in expected.keys() & available.keys():
+        out = safe(dst,key)
+        out.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(safe(repo,key),out)
+    diffs = b''.join(safe(HERE/'profiles',f).read_bytes() for f in spec['patches'])
+    subprocess.run(['git','apply','--no-index','--unidiff-zero','--whitespace=nowarn','-'],
+                   input=diffs,cwd=dst,check=True)
+    result = {f.relative_to(dst).as_posix():sha(f) for f in dst.rglob('*') if f.is_file()}
+    if result != expected:
+        raise ValueError('Build inputs differ for '+name)
+    return result

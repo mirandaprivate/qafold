@@ -1018,11 +1018,9 @@ pub(super) fn prove_short_qa_direct_code_switch_carry<B: ShortBaseField>(
     let selection_left = tensor_weights_prefix(&selection_left_point, selection.len())?;
     let selected_value = inner_product(&selection_left, iota)?;
     let n_encoded_rows = target.codeword_len()?;
-    let mut sparse_left = vec![B::Extension::zero(); n_encoded_rows];
-    for (row, weight) in selection.iter().zip(&selection_left) {
-        sparse_left[row] += *weight;
-    }
-    let generator_left = target.generator_left_projection_extension(&sparse_left)?;
+    let generator_left = target.project_selected_rows(
+        selection.iter().zip(selection_left.iter().copied()),
+    )?;
     let rho = transcript.challenge_extension(b"direct-code-switch-opening-batch")?;
     let merged_left = tensor_weights(base_point);
     let combined_value = selected_value + rho * merged_value;

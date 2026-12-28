@@ -9,24 +9,16 @@ def run(args,cwd=None):
     subprocess.run(args,cwd=cwd,check=True)
 
 def native_sources(work,repo=REPO):
-    recorded=json.loads((ROOT/'sources.json').read_text())
-    sys.path.insert(0,str(repo/'artifact'))
-    import qafold_run
-    current={k:v for k,v in qafold_run.source_hashes().items() if not k.startswith('.cargo/')}
-    if current!=recorded:raise ValueError('Source inventory differs: '+str([k for k in set(current)|set(recorded) if current.get(k)!=recorded.get(k)][:8]))
-    for kind,script in [('native','adapters.py'),('bf','bf_adapter.py')]:
-        dst=work/kind/'src'
-        dst.mkdir(parents=True)
-        for rel,h in recorded.items():
-            assert (repo/rel).resolve().is_relative_to(repo) and not (repo/rel).is_symlink()
-            (dst/rel).parent.mkdir(parents=True,exist_ok=True)
-            shutil.copyfile(repo/rel,dst/rel)
-            assert sha(dst/rel)==h
-        run([sys.executable,'-B',str(work/script)],dst)
-        meta=ROOT/'data'/('native.json' if kind=='native' else 'basefold.json')
-        if meta.exists():
-            delta=json.loads((dst.parent/'adapters.json').read_text())
-            assert delta==json.loads(meta.read_text())['adapters']
+    from integrity import materialize
+    for kind, profile in [('native','standalone'),('bf','basefold')]:
+        inputs = materialize(profile, work/kind/'src', repo)
+        (work/(kind+'-inputs.json')).write_text(json.dumps(inputs,indent=2,sort_keys=True)+'\n')
+    materialize('layout', work/'layout',repo)
+    (work/'layout'/'spinfold').rename(work/'spinfold')
+    (work/'layout').rmdir()
+    checker=Path('spinfold/tests/compare_commit.cpp')
+    (work/checker).parent.mkdir()
+    shutil.copyfile(repo/checker,work/checker)
     d=work/'src'
     d.mkdir()
     shutil.copyfile(work/'native/src/Cargo.lock',d/'Cargo.lock')
@@ -77,7 +69,7 @@ def third_party(work):
     assert json.loads((work/'binary/adapters.json').read_text())==json.loads((ROOT/'data/binary.json').read_text())['adapters']
     versions=json.loads((ROOT/'locks.json').read_text())
     assert all(sha(work/rel)==h for rel,h in versions.items())
-    run([sys.executable,'-B','check_profiles.py','hf','binary/Castor','binary/binary-hyperfold'],work)
+    run([sys.executable,'-B','check_profiles.py','hf','binary/binary-hyperfold'],work)
     run([sys.executable,'-B','rs_reference.py','.'],work)
     for f in (work/'published').glob('*.csv'):
         assert f.read_bytes()==(ROOT/'published'/f.name).read_bytes(),f
@@ -93,12 +85,6 @@ def main():
     work.mkdir(parents=True,exist_ok=False)
     for pat in ['*.py','*.rs','*.jl','sources.json']:
         for src in ROOT.glob(pat):shutil.copyfile(src,work/src.name)
-    from integrity import spinfold_sources
-    for name,h in spinfold_sources().items():
-        dst=work/name
-        dst.parent.mkdir(parents=True,exist_ok=True)
-        shutil.copyfile(REPO/name,dst)
-        assert sha(dst)==h
     native_sources(work)
     checkout(work,json.loads(args.cache.read_text()) if args.cache else None)
     third_party(work)

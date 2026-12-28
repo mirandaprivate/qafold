@@ -85,10 +85,12 @@ def run(tag,argv,extra=None,cwd=None,minimum=260,interval=.5,one=False):
                 for task in ids:
                     try:
                         mask=tuple(sorted(os.sched_getaffinity(int(task.name))))
-                        if list(mask)==cpus:correct+=1
                         if time.monotonic()-now>interval/2: masks.add(mask)
                         cells=(task/'stat').read_text().rsplit(')',1)[1].split()
                         counts[task.name]=int(cells[11])+int(cells[12])
+                        # A task can exit between reading its affinity and /proc stat.
+                        # Count affinity and CPU ticks for the same set of live tasks.
+                        if list(mask)==cpus:correct+=1
                     except (OSError,IndexError): pass
                 ticks=[t-prev.get(tid,0) for tid,t in counts.items()]
                 elapsed=time.monotonic()-now

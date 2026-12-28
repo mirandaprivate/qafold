@@ -16,13 +16,12 @@ UPSTREAM={
     'hyperfold-rs':('results/m127-rs.csv','fa443b202c227ec61faab2ce7f8ed72bb467c7cccf348e72921f068b9e0b7a4b'),
     'beep-qa':('results/beep/m127-qa.csv','ba525a1daad1032c21dda8c676750eee5f008e15f8d75f464b8a802068d672ea'),
     'beep-rs':('results/beep/m127-rs.csv','de595fd18a391220166883aa3d6d0d9b7812800dd4125214c9118b4d527b4604'),
-    'castor':('results/castor.csv','54e608791c18c908e719a0f0d22708534f4f4ee4d4e04f10a491c226075a2114'),
     'binary-hyperfold':('results/binary_hyperfold.csv','e81dd40a281ed99e62120214f1181315692dc29dd1de8341fe44737d301cd0e3')
 }
-def make(hf,castor,binary):
+def make(hf,binary):
     REF.mkdir(exist_ok=True)
     for tag,(rel,h) in UPSTREAM.items():
-        f={'castor':castor,'binary-hyperfold':binary}.get(tag,hf)/rel
+        f={'binary-hyperfold':binary}.get(tag,hf)/rel
         assert hashlib.sha256(f.read_bytes()).hexdigest()==h
         grid=[r for r in csv.DictReader(f.read_text().splitlines(keepends=True)) if r.get('mu',r.get('k'))=='30'
               and r.get('witness_bits',r.get('base_field_bits','128'))=='128' and r.get('threads','32')=='32']
@@ -39,16 +38,13 @@ def check():
         if tag in TABLE4:
             assert len(grid)==6 and all(r['mu']=='30' for r in grid)
             assert {(int(d['r']),int(d['c'])) for d in grid}=={(r,c) for r in [2,4,8] for c in [2,4]}
-        elif tag=='castor':
-            assert len(grid)==2 and all(r['k']=='30' and r['witness_bits']=='128' and r['threads']=='32' for r in grid)
         else:
             assert len(grid)==2 and all(r['mu']=='30' and r['base_field_bits']=='128' for r in grid)
         suffix='_median' if tag=='binary-hyperfold' else ''
         def cost(r):return D(r['commit_ms'+suffix])+D(r['open_ms'+suffix])
         fastest=min(grid,key=cost)
-        assert fastest['r']==('5' if tag=='castor' else '8')
+        assert fastest['r']=='8'
         if tag in TABLE4: assert fastest['c']=='2'
-        if tag=='castor':assert fastest['rate']=='1/2' and fastest['setup_bits']=='100.00'
         res[tag]=dict(commit_s=float(fastest['commit_ms'+suffix])/1000,open_s=float(fastest['open_ms'+suffix])/1000,
             prover_s=float(cost(fastest)/1000),verifier_ms=float(fastest['verify_ms'+suffix]),total_bytes=int(fastest['proof_bytes']))
     return res

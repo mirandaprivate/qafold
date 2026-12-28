@@ -1121,6 +1121,19 @@ impl<B: ShortBaseField> ShortQaCode<B> {
         message: &[B::Extension],
         output: &mut [B::Extension],
     ) -> Result<(), Error> {
+        if self.has_systematic_first_block() && self.index() == 2 {
+            if message.len() != self.message_len || output.len() != self.codeword_len()? {
+                return Err(Error::EncodingError);
+            }
+            // H diag(1/K) H = I, also after scalar extension. Keep the
+            // systematic half and transform only the parity half.
+            let (first, parity) = output.split_at_mut(self.message_len);
+            first.copy_from_slice(message);
+            parity.copy_from_slice(message);
+            projection_wht_in_place(parity)?;
+            projection_scale_in_place::<B>(parity, &self.alphas[1]);
+            return projection_wht_in_place(parity);
+        }
         self.encode_extension_into_with_wht(
             message,
             output,
@@ -1182,6 +1195,50 @@ impl<B: ShortBaseField> ShortQaCode<B> {
             return self.generator_left_projection_optimized(left);
         }
         self.generator_left_projection_legacy(left)
+    }
+
+    /// Apply a sampled left vector without materializing both halves of a
+    /// systematic rate-1/2 codeword. The left block contributes its weights
+    /// directly. Only the parity block needs a pair of transforms.
+    pub(crate) fn project_selected_rows(
+        &self,
+        selected: impl Iterator<Item = (usize, B::Extension)>,
+    ) -> Result<Vec<B::Extension>, Error> {
+        let n = self.message_len;
+        let length = self.codeword_len()?;
+        if self.has_systematic_first_block() && self.index() == 2
+            && n >= PROJECTION_PARALLEL_MIN
+            && selected.size_hint().1.is_some_and(|m| m <= n / 8)
+            && std::env::var("QA_GENERATOR_PROJECTION_OPT").as_deref() != Ok("0")
+        {
+            #[cfg(feature = "parallel")]
+            let mut parity: Vec<_> = (0..n).into_par_iter().map(|_| B::Extension::zero()).collect();
+            #[cfg(not(feature = "parallel"))]
+            let mut parity = vec![B::Extension::zero(); n];
+            let mut systematic = Vec::new();
+            for (index, weight) in selected {
+                if index >= length {
+                    return Err(Error::InvalidNumberOfVariables);
+                }
+                if index < n {
+                    systematic.push((index, weight));
+                } else {
+                    parity[index - n] += weight;
+                }
+            }
+            projection_wht_in_place(&mut parity)?;
+            projection_scale_in_place::<B>(&mut parity, &self.alphas[1]);
+            projection_wht_in_place(&mut parity)?;
+            for (index, weight) in systematic {
+                parity[index] += weight;
+            }
+            return Ok(parity);
+        }
+        let mut dense = vec![B::Extension::zero(); length];
+        for (index, weight) in selected {
+            *dense.get_mut(index).ok_or(Error::InvalidNumberOfVariables)? += weight;
+        }
+        self.generator_left_projection_extension(&dense)
     }
 
     fn generator_left_projection_legacy(
@@ -1997,7 +2054,20 @@ impl<B: ShortBaseField> ShortQaFold<B> {
     }
 }
 
-fn short_tensor_weights<F: ShortFieldElement>(point: &[F]) -> Vec<F> {
+// Keep the original MSB-first order. Each worker forms complete contiguous
+// rows of the outer product, reusing the low selector table from L1.
+pub(crate) fn short_tensor_weights<F: ShortFieldElement>(point: &[F]) -> Vec<F> {
+    #[cfg(feature = "parallel")]
+    if point.len() >= 14 {
+        let (high, low) = point.split_at(point.len() - 10);
+        let high = short_tensor_weights(high);
+        let low = short_tensor_weights(low);
+        return (0..high.len() * low.len())
+            .into_par_iter()
+            .map(|i| high[i >> 10] * low[i & 1023])
+            .collect();
+    }
+
     let mut weights = vec![F::one()];
     for challenge in point {
         let mut next = Vec::with_capacity(weights.len() * 2);
@@ -2060,6 +2130,17 @@ fn projection_wht_in_place<F: ShortFieldElement>(values: &mut [F]) -> Result<(),
     }
     #[cfg(feature = "parallel")]
     if values.len() >= PROJECTION_PARALLEL_MIN {
+        #[cfg(target_arch = "x86_64")]
+        if std::any::TypeId::of::<F>() == std::any::TypeId::of::<Mersenne127>()
+            && crate::qafold_row_major::RowKernel::Avx512.supported()
+        {
+            // SAFETY: the concrete field is exactly Mersenne127. Transfer the
+            // exclusive borrow for this call without changing length or alignment.
+            let values = unsafe {
+                std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<Mersenne127>(), values.len())
+            };
+            return crate::qafold_row_major::wht_projection_512(values);
+        }
         const TILE: usize = 1 << 12;
         const STRIP: usize = 1 << 10;
         let mut block_len = values.len();
@@ -2461,6 +2542,34 @@ fn karatsuba_8(left: [Prime65521; 8], right: [Prime65521; 8]) -> [Prime65521; 15
 mod tests {
     use super::*;
     use ark_std::rand::{rngs::StdRng, SeedableRng};
+
+    #[test]
+    fn sparse_projection_accumulates_repeated_rows_in_both_blocks() {
+        let n = 1 << 14;
+        let code = ShortQaCode::<Mersenne127>::sample_systematic(n, 2, test_seed(270)).unwrap();
+        let rows = [0, n - 1, 0, n, n + 1, 2 * n - 1, n + 1];
+        let mut dense = vec![Mersenne127::from(0u64); 2 * n];
+        let samples: Vec<_> = rows.into_iter().enumerate().map(|(i, r)| {
+            let a = Mersenne127::from(i as u64 + 1);
+            dense[r] += a;
+            (r, a)
+        }).collect();
+        let got = code.project_selected_rows(samples.into_iter()).unwrap();
+        assert_eq!(got, code.generator_left_projection_legacy(&dense).unwrap());
+        assert!(code.project_selected_rows([(2 * n, Mersenne127::from(1u64))].into_iter()).is_err());
+    }
+
+    #[test]
+    fn blocked_tensor_weights_preserve_msb_first_order() {
+        for log in [0, 13, 14, 15, 18] {
+            let point: Vec<_> = (0..log).map(|i| Mersenne127::from((i + 3) as u64)).collect();
+            let mut expected = vec![Mersenne127::from(1u64)];
+            for x in &point {
+                expected = expected.iter().flat_map(|&a| [a, a * x]).collect();
+            }
+            assert_eq!(short_tensor_weights(&point), expected);
+        }
+    }
 
     fn check_standalone_projection_paths<B: ShortBaseField>() {
         let mut rng = StdRng::seed_from_u64(0x5141_5052_4f4a_5634);

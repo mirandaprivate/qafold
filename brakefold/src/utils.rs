@@ -88,6 +88,24 @@ where
             hasher.update(limb.to_le_bytes());
         }
         let rng_seed: [u8; 32] = hasher.finalize().into();
+        Self::sample_with_seed(n_rows,n_cols,rng_seed)
+    }
+
+    /// Quasar domain separation and digest. Other callers retain their seed.
+    pub(crate) fn sample_quasar(n_rows:usize,n_cols:usize,seed:F)->Self {
+        use fsproof::Blake3Digest;
+        assert!(n_rows<=n_cols);
+        let mut hasher = Blake3Digest::new();
+        hasher.update(b"Quasar/SelectMat/full-field/blake3/v1");
+        hasher.update(F::MODULUS_BIT_SIZE.to_le_bytes());
+        for limb in seed.into_bigint().as_ref() {
+            hasher.update(limb.to_le_bytes());
+        }
+        let rng_seed: [u8; 32] = hasher.finalize().into();
+        Self::sample_with_seed(n_rows,n_cols,rng_seed)
+    }
+
+    fn sample_with_seed(n_rows:usize,n_cols:usize,rng_seed:[u8;32])->Self {
         let mut rng = StdRng::from_seed(rng_seed);
         let mut swaps = BTreeMap::new();
         let mut selected_indices = Vec::with_capacity(n_rows);

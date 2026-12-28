@@ -12,11 +12,6 @@ edition.workspace = true
 path = "src/mod.rs"
 
 [[bench]]
-name = "experiment"
-path = "bench/experiment.rs"
-harness = false
-
-[[bench]]
 name = "experiment_brake"
 path = "bench/experiment_brake.rs"
 harness = false
@@ -24,16 +19,6 @@ harness = false
 [[bench]]
 name = "experiment_ligero_qa"
 path = "bench/experiment_ligero_qa.rs"
-harness = false
-
-[[bench]]
-name = "experiment_qafold"
-path = "bench/experiment_qafold.rs"
-harness = false
-
-[[bench]]
-name = "experiment_qafold_short"
-path = "bench/experiment_qafold_short.rs"
 harness = false
 
 [[bench]]
@@ -54,11 +39,6 @@ harness = false
 [[bench]]
 name = "experiment_facs"
 path = "bench/experiment_facs.rs"
-harness = false
-
-[[bench]]
-name = "experiment_brakefold_single_instance"
-path = "bench/experiment_brakefold_single_instance.rs"
 harness = false
 
 [dependencies]

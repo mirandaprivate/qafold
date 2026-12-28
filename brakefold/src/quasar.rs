@@ -16,10 +16,11 @@ use ark_ff::{PrimeField, UniformRand};
 use ark_poly::DenseMultilinearExtension;
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use ark_std::{borrow::Borrow, format, marker::PhantomData, rand::RngCore, vec, vec::Vec};
-use blake2::{Blake2s256, Digest};
-use fsproof::Transcript;
+use digest::Digest;
+use fsproof::Blake3Digest;
+type Transcript<F> = fsproof::FiatShamir<F, Blake3Digest>;
 use poly_commit::{
-    linear_codes::{
+    linear_codes::quasar::{
         BasefoldCommitment, BasefoldCommitmentState, BasefoldPCS, BasefoldParams, BasefoldProof,
     },
     Error, LabeledCommitment, PolynomialCommitment,
@@ -180,6 +181,50 @@ pub struct QuasarCommitment<C: Config> {
 pub struct QuasarCommitmentState<F: PrimeField, C: Config> {
     encoded_rows: Vec<Vec<F>>,
     tree: MerkleTree<C>,
+}
+
+pub mod m127;
+#[cfg(all(feature = "parallel", target_arch = "x86_64"))]
+mod packed;
+
+/// Both stores expose the same ordered columns, projections and Merkle paths.
+pub trait ColumnStore<F: PrimeField, C: Config> {
+    fn rows(&self) -> usize;
+    fn projected_word(
+        &self,
+        code: &QaCode<F>,
+        message: &[F],
+    ) -> Result<(Vec<Vec<F>>, Vec<F>), Error> {
+        let encoded = code.encode(message)?;
+        let mut spectrum = message.to_vec();
+        wht_in_place(&mut spectrum)?;
+        Ok((
+            encoded
+                .chunks_exact(message.len())
+                .map(|b| b.to_vec())
+                .collect(),
+            spectrum,
+        ))
+    }
+    fn projections(&self, n: usize, r: &[F], z: &[F]) -> Result<(Vec<F>, Vec<F>), Error>;
+    fn column(&self, index: usize) -> Result<(Vec<F>, Path<C>), Error>;
+}
+
+impl<F: PrimeField + Send + Sync, C: Config> ColumnStore<F, C> for QuasarCommitmentState<F, C> {
+    fn rows(&self) -> usize {
+        self.encoded_rows.len()
+    }
+    fn projections(&self, n: usize, r: &[F], z: &[F]) -> Result<(Vec<F>, Vec<F>), Error> {
+        project_systematic_rows(&self.encoded_rows, n, r, z)
+    }
+    fn column(&self, index: usize) -> Result<(Vec<F>, Path<C>), Error> {
+        let values = self.encoded_rows.iter().map(|row| row[index]).collect();
+        let proof = self
+            .tree
+            .generate_proof(index)
+            .map_err(|_| Error::TranscriptError)?;
+        Ok((values, proof))
+    }
 }
 
 /// One authenticated column from the outer QA commitment.
@@ -391,6 +436,7 @@ where
             ));
         }
 
+        let mut clock = Probe::new("outer");
         let encode_row = |row: &[F]| -> Result<Vec<F>, Error> {
             let mut encoded = vec![F::zero(); pp.code.codeword_len()?];
             encoded[..row.len()].copy_from_slice(row);
@@ -407,8 +453,10 @@ where
             .chunks_exact(pp.verifier.n_cols)
             .map(encode_row)
             .collect::<Result<Vec<_>, _>>()?;
+        clock.lap("encode");
         drop(witness);
 
+        clock.lap("input_drop");
         let encoded_cols = pp.code.codeword_len()?;
         if encoded_rows.len() != pp.verifier.n_rows
             || encoded_rows.iter().any(|row| row.len() != encoded_cols)
@@ -445,11 +493,13 @@ where
                 .map_err(|_| Error::HashingError)
             })
             .collect::<Result<Vec<C::Leaf>, _>>()?;
+        clock.lap("leaf_hash");
         let tree = create_merkle_tree::<C>(
             leaves,
             &LeafParam::<C>::default(),
             &TwoToOneParam::<C>::default(),
         )?;
+        clock.lap("upper_tree");
         let commitment = QuasarCommitment {
             root: tree.root(),
             n_rows: pp.verifier.n_rows,
@@ -467,13 +517,14 @@ where
         commitment: &QuasarCommitment<C>,
         point: &[F],
         claimed_value: F,
-        state: QuasarCommitmentState<F, C>,
+        state: impl ColumnStore<F, C>,
     ) -> Result<QuasarProof<F, C, H>, Error> {
+        let mut clock = Probe::new("opening");
         validate_parameters(&self.config, &pp.verifier)?;
         validate_commitment(&pp.verifier, commitment)?;
         if point.len() != pp.verifier.witness_len.ilog2() as usize
             || setup.alpha_states.len() != pp.verifier.qa_index - 1
-            || state.encoded_rows.len() != pp.verifier.n_rows
+            || state.rows() != pp.verifier.n_rows
         {
             return Err(Error::InvalidNumberOfVariables);
         }
@@ -491,27 +542,26 @@ where
             .map(|_| transcript.gen_challenge())
             .collect::<Vec<_>>();
         let row_weights = equality_weights(row_point);
-        let (v, p) = project_systematic_rows(
-            &state.encoded_rows,
-            pp.verifier.n_cols,
-            &row_challenge,
-            &row_weights,
-        )?;
+        let (v, p) = state.projections(pp.verifier.n_cols, &row_challenge, &row_weights)?;
+        clock.lap("project");
         if evaluate_mle(&p, col_point)? != claimed_value {
             return Err(Error::InvalidCommitment);
         }
 
-        let u = pp.code.encode(&v)?;
-        let q = pp.code.encode(&p)?;
+        clock.lap("check_value");
+        let (u, v_prime) = state.projected_word(&pp.code, &v)?;
+        let (q, p_prime) = state.projected_word(&pp.code, &p)?;
+        clock.lap("encode_vp");
         let (u_commitments, u_states) =
             commit_qa_blocks::<F, H>(&pp.verifier.basefold, u, pp.verifier.n_cols, "quasar_u")?;
         let (q_commitments, q_states) =
             commit_qa_blocks::<F, H>(&pp.verifier.basefold, q, pp.verifier.n_cols, "quasar_q")?;
+        clock.lap("blocks");
         absorb_basefold_commitments(&mut transcript, &u_commitments)?;
         absorb_basefold_commitments(&mut transcript, &q_commitments)?;
 
         let selection_seed = transcript.gen_challenge();
-        let selection = SelectMat::<F>::sample(
+        let selection = SelectMat::<F>::sample_quasar(
             pp.verifier.num_queries.min(commitment.encoded_cols),
             commitment.encoded_cols,
             selection_seed,
@@ -520,15 +570,7 @@ where
             .selected_indices
             .iter()
             .map(|column| {
-                let values = state
-                    .encoded_rows
-                    .iter()
-                    .map(|row| row[*column])
-                    .collect::<Vec<_>>();
-                let path = state
-                    .tree
-                    .generate_proof(*column)
-                    .map_err(|_| Error::TranscriptError)?;
+                let (values, path) = state.column(*column)?;
                 absorb_outer_query(&mut transcript, &values, &path)?;
                 Ok(QuasarColumnQuery {
                     column: values,
@@ -536,8 +578,10 @@ where
                 })
             })
             .collect::<Result<Vec<_>, Error>>()?;
+        drop(state);
         let tau = transcript.gen_challenge();
         let (selector_values, selector_rhs_u, selector_rhs_q) = selector_statement(
+            true,
             commitment.encoded_cols,
             &selection.selected_indices,
             tau,
@@ -545,6 +589,7 @@ where
             &row_challenge,
             &row_weights,
         )?;
+        clock.lap("queries");
         let u_concat = concatenate_bh_evals(&u_states);
         let q_concat = concatenate_bh_evals(&q_states);
         let (selector_sumcheck, selector_point, selector_terminal) = prove_parallel_shared_left(
@@ -555,6 +600,7 @@ where
             q_concat,
             &mut transcript,
         )?;
+        clock.lap("selector");
         let (selector_inner, selector_block) = selector_point.split_at(col_log);
         let u_at_selector = evaluate_states(&u_states, selector_inner)?;
         let q_at_selector = evaluate_states(&q_states, selector_inner)?;
@@ -578,15 +624,13 @@ where
         let q_at_gamma = evaluate_states(&q_states, &gamma)?;
         absorb_fields(&mut transcript, &u_at_gamma);
         absorb_fields(&mut transcript, &q_at_gamma);
+        clock.lap("mle_8");
         let alpha_powers = powers(alpha, pp.verifier.qa_index - 1);
         let encoding_claim_u = inner_product(&alpha_powers, &u_at_gamma[1..])?;
         let encoding_claim_q = inner_product(&alpha_powers, &q_at_gamma[1..])?;
         let alpha_combination = combine_alpha_columns(pp, &alpha_powers)?;
         let h_gamma = wht_kernel_table(&gamma)?;
-        let mut v_prime = v.clone();
-        let mut p_prime = p.clone();
-        wht_in_place(&mut v_prime)?;
-        wht_in_place(&mut p_prime)?;
+        clock.lap("wht_tables");
         let (encoding_sumcheck, e2, encoding_terminal) = prove_parallel_shared_two(
             encoding_claim_u,
             encoding_claim_q,
@@ -596,6 +640,7 @@ where
             p_prime,
             &mut transcript,
         )?;
+        clock.lap("encoding_sumcheck");
         let alpha_at_e2 = setup
             .alpha_states
             .iter()
@@ -605,7 +650,11 @@ where
         let alpha_e2 = inner_product(&alpha_powers, &alpha_at_e2)?;
         let kappa = wht_kernel_eval(&gamma, &e2)? * alpha_e2;
         let mut h_e2 = wht_kernel_table(&e2)?;
+        #[cfg(feature = "parallel")]
+        h_e2.par_iter_mut().for_each(|value| *value *= kappa);
+        #[cfg(not(feature = "parallel"))]
         h_e2.iter_mut().for_each(|value| *value *= kappa);
+        clock.lap("kernel_e2");
         let (input_sumcheck, e3, input_terminal) = prove_parallel_shared_left(
             encoding_terminal.0,
             encoding_terminal.1,
@@ -614,10 +663,11 @@ where
             p,
             &mut transcript,
         )?;
+        clock.lap("input_sumcheck");
         let u1_at_e3 = evaluate_mle(&u_states[0].bh_evals, &e3)?;
         let q1_at_e3 = evaluate_mle(&q_states[0].bh_evals, &e3)?;
-        transcript.push_response(u1_at_e3);
-        transcript.push_response(q1_at_e3);
+        transcript.push(u1_at_e3);
+        transcript.push(q1_at_e3);
         let h_terminal = kappa * wht_kernel_eval(&e2, &e3)?;
         if input_terminal.0 != h_terminal * u1_at_e3 || input_terminal.1 != h_terminal * q1_at_e3 {
             return Err(Error::InvalidCommitment);
@@ -645,6 +695,7 @@ where
             &pp.verifier.alpha_commitments,
         );
         let source_states = collect_source_states(&u_states, &q_states, &setup.alpha_states);
+        clock.lap("claims");
         let batch_opening = prove_basefold_batch(
             &pp.verifier.basefold,
             &source_commitments,
@@ -653,6 +704,7 @@ where
             &mut transcript,
         )?;
 
+        clock.lap("batch");
         Ok(QuasarProof {
             u_commitments,
             q_commitments,
@@ -704,7 +756,7 @@ where
         absorb_basefold_commitments(&mut transcript, &proof.u_commitments)?;
         absorb_basefold_commitments(&mut transcript, &proof.q_commitments)?;
         let selection_seed = transcript.gen_challenge();
-        let selection = SelectMat::<F>::sample(
+        let selection = SelectMat::<F>::sample_quasar(
             vk.num_queries.min(commitment.encoded_cols),
             commitment.encoded_cols,
             selection_seed,
@@ -712,34 +764,49 @@ where
         if proof.column_queries.len() != selection.selected_indices.len() {
             return Ok(false);
         }
-        for ((index, query), expected_column) in selection
+        let expected_column = vk.n_rows;
+        #[cfg(feature = "parallel")]
+        let jobs = selection
+            .selected_indices
+            .par_iter()
+            .zip(proof.column_queries.par_iter());
+        #[cfg(not(feature = "parallel"))]
+        let jobs = selection
             .selected_indices
             .iter()
-            .zip(proof.column_queries.iter())
-            .zip(core::iter::repeat(vk.n_rows))
-        {
-            if query.column.len() != expected_column || query.path.leaf_index != *index {
-                return Ok(false);
-            }
-            let leaf = H::evaluate(&H::Parameters::default(), query.column.clone())
-                .map_err(|_| Error::HashingError)?
-                .into();
-            if !query
-                .path
-                .verify(
-                    &LeafParam::<C>::default(),
-                    &TwoToOneParam::<C>::default(),
-                    &commitment.root,
-                    leaf,
-                )
-                .map_err(|_| Error::InvalidCommitment)?
-            {
-                return Ok(false);
-            }
+            .zip(proof.column_queries.iter());
+        let valid = jobs
+            .map(|(index, query)| -> Result<bool, Error> {
+                if query.column.len() != expected_column || query.path.leaf_index != *index {
+                    return Ok(false);
+                }
+                let leaf = H::evaluate(&H::Parameters::default(), query.column.clone())
+                    .map_err(|_| Error::HashingError)?
+                    .into();
+                if !query
+                    .path
+                    .verify(
+                        &LeafParam::<C>::default(),
+                        &TwoToOneParam::<C>::default(),
+                        &commitment.root,
+                        leaf,
+                    )
+                    .map_err(|_| Error::InvalidCommitment)?
+                {
+                    return Ok(false);
+                }
+                Ok(true)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if !valid.into_iter().all(|x| x) {
+            return Ok(false);
+        }
+        for query in &proof.column_queries {
             absorb_outer_query(&mut transcript, &query.column, &query.path)?;
         }
         let tau = transcript.gen_challenge();
         let (_, selector_rhs_u, selector_rhs_q) = selector_statement(
+            false,
             commitment.encoded_cols,
             &selection.selected_indices,
             tau,
@@ -802,8 +869,8 @@ where
             col_log,
             &mut transcript,
         )?;
-        transcript.push_response(proof.u1_at_e3);
-        transcript.push_response(proof.q1_at_e3);
+        transcript.push(proof.u1_at_e3);
+        transcript.push(proof.q1_at_e3);
         let h_terminal = kappa * wht_kernel_eval(&e2, &e3)?;
         if input_terminal.0 != h_terminal * proof.u1_at_e3
             || input_terminal.1 != h_terminal * proof.q1_at_e3
@@ -924,14 +991,15 @@ where
     H: CRHScheme,
     H::Output: CanonicalSerialize + CanonicalDeserialize,
 {
-    let mut transcript = Transcript::new(F::zero());
-    transcript.push_response(F::from_le_bytes_mod_order(b"brakefold-quasar-v1"));
+    let mut transcript =
+        Transcript::new_with_state(F::zero(), F::zero()).map_err(|_| Error::TranscriptError)?;
+    transcript.push(F::from_le_bytes_mod_order(b"quasar-b3-v1"));
     absorb_serialized(&mut transcript, &commitment.root)?;
     for alpha in &vk.alpha_commitments {
         absorb_serialized(&mut transcript, alpha)?;
     }
     absorb_fields(&mut transcript, point);
-    transcript.push_response(claimed_value);
+    transcript.push(claimed_value);
     Ok(transcript)
 }
 
@@ -944,11 +1012,11 @@ where
     let mut bytes = Vec::new();
     item.serialize_compressed(&mut bytes)
         .map_err(|_| Error::TranscriptError)?;
-    let digest = Blake2s256::digest(&bytes);
+    let digest = Blake3Digest::digest(&bytes);
     let chunk_len = ((F::MODULUS_BIT_SIZE as usize).saturating_sub(1) / 8).max(1);
-    transcript.push_response(F::from(bytes.len() as u64));
+    transcript.push(F::from(bytes.len() as u64));
     for chunk in digest.chunks(chunk_len) {
-        transcript.push_response(F::from_le_bytes_mod_order(chunk));
+        transcript.push(F::from_le_bytes_mod_order(chunk));
     }
     Ok(())
 }
@@ -958,9 +1026,7 @@ fn absorb_fields<F>(transcript: &mut Transcript<F>, values: &[F])
 where
     F: PrimeField + UniformRand + Absorb + CanonicalSerialize + CanonicalDeserialize,
 {
-    values
-        .iter()
-        .for_each(|value| transcript.push_response(*value));
+    values.iter().for_each(|value| transcript.push(*value));
 }
 
 /// Absorbs BaseFold commitments before deriving later challenges.
@@ -1039,7 +1105,7 @@ fn project_systematic_rows<F: PrimeField + Send + Sync>(
 /// Commits every contiguous QA block as one BaseFold polynomial.
 fn commit_qa_blocks<F, H>(
     basefold: &BasefoldParams<F, H>,
-    mut codeword: Vec<F>,
+    split_blocks: Vec<Vec<F>>,
     block_len: usize,
     label: &str,
 ) -> Result<
@@ -1064,17 +1130,13 @@ where
         + Sync,
     Vec<F>: Borrow<H::Input>,
 {
-    if block_len == 0 || codeword.len() % block_len != 0 {
+    if block_len == 0
+        || split_blocks.is_empty()
+        || split_blocks.iter().any(|b| b.len() != block_len)
+    {
         return Err(Error::EncodingError);
     }
-    let blocks = codeword.len() / block_len;
-    let mut split_blocks = Vec::with_capacity(blocks);
-    while codeword.len() > block_len {
-        split_blocks.push(codeword.split_off(codeword.len() - block_len));
-    }
-    split_blocks.push(codeword);
-    split_blocks.reverse();
-
+    let blocks = split_blocks.len();
     let num_vars = block_len.ilog2() as usize;
     let mut commitments = Vec::with_capacity(blocks);
     let mut states = Vec::with_capacity(blocks);
@@ -1098,6 +1160,15 @@ where
     H: CRHScheme,
     H::Output: CanonicalSerialize + CanonicalDeserialize,
 {
+    #[cfg(feature = "parallel")]
+    if states.len() == 2 {
+        return states[0]
+            .bh_evals
+            .par_iter()
+            .chain(states[1].bh_evals.par_iter())
+            .copied()
+            .collect();
+    }
     let total = states.iter().map(|state| state.bh_evals.len()).sum();
     let mut result = Vec::with_capacity(total);
     for state in states {
@@ -1124,6 +1195,7 @@ where
 
 /// Constructs the sparse selector and both sampled-column right-hand sides.
 fn selector_statement<F, C>(
+    materialize: bool,
     domain_len: usize,
     indices: &[usize],
     tau: F,
@@ -1142,7 +1214,13 @@ where
     {
         return Err(Error::EncodingError);
     }
-    let mut selector = vec![F::zero(); domain_len];
+    // Only the prover needs the full selector for sumcheck. Both parties
+    // still compute the sampled equations and validate every opening.
+    let size = if materialize { domain_len } else { 0 };
+    #[cfg(feature = "parallel")]
+    let mut selector: Vec<F> = (0..size).into_par_iter().map(|_| F::zero()).collect();
+    #[cfg(not(feature = "parallel"))]
+    let mut selector = vec![F::zero(); size];
     let mut rhs_u = F::zero();
     let mut rhs_q = F::zero();
     let mut power = F::one();
@@ -1150,7 +1228,9 @@ where
         if *index >= domain_len || query.column.len() != random_weights.len() {
             return Err(Error::EncodingError);
         }
-        selector[*index] = power;
+        if materialize {
+            selector[*index] = power;
+        }
         rhs_u += power * inner_product(random_weights, &query.column)?;
         rhs_q += power * inner_product(evaluation_weights, &query.column)?;
         power *= tau;
@@ -1232,6 +1312,26 @@ where
 
 /// Builds the Boolean table of `H_tilde(gamma, x)` for the WHT matrix.
 fn wht_kernel_table<F: PrimeField + Send + Sync>(gamma: &[F]) -> Result<Vec<F>, Error> {
+    #[cfg(feature = "parallel")]
+    if gamma.len() >= 16 && gamma.len() <= 30 {
+        fn factors<F: PrimeField>(p: &[F]) -> Vec<F> {
+            let mut t = Vec::with_capacity(1 << p.len());
+            t.push(F::one());
+            for x in p {
+                let y = F::one() - x.double();
+                for i in 0..t.len() {
+                    t.push(t[i] * y);
+                }
+            }
+            t
+        }
+        let (lo, hi) = gamma.split_at(gamma.len() / 2);
+        let (a, b) = (factors(lo), factors(hi));
+        return Ok((0..1usize << gamma.len())
+            .into_par_iter()
+            .map(|i| a[i & (a.len() - 1)] * b[i >> lo.len()])
+            .collect());
+    }
     let len = 1usize
         .checked_shl(gamma.len() as u32)
         .ok_or(Error::EncodingError)?;
@@ -1296,9 +1396,10 @@ where
     let mut point = Vec::with_capacity(rounds);
     let mut current_first = first_claim;
     let mut current_second = second_claim;
+    let mut scratch = Vec::new();
     for _ in 0..rounds {
-        let first_message = product_round_polynomial(&[&shared, &first])?;
-        let second_message = product_round_polynomial(&[&shared, &second])?;
+        let (first_message, second_message) =
+            shared_rounds::<F, false>(&shared, &[], &first, &second);
         if polynomial_zero_plus_one(&first_message) != current_first
             || polynomial_zero_plus_one(&second_message) != current_second
         {
@@ -1309,9 +1410,9 @@ where
         let challenge = transcript.gen_challenge();
         current_first = polynomial_eval(&first_message, challenge);
         current_second = polynomial_eval(&second_message, challenge);
-        fold_mle_table(&mut shared, challenge)?;
-        fold_mle_table(&mut first, challenge)?;
-        fold_mle_table(&mut second, challenge)?;
+        fold_mle_table(&mut scratch, &mut shared, challenge)?;
+        fold_mle_table(&mut scratch, &mut first, challenge)?;
+        fold_mle_table(&mut scratch, &mut second, challenge)?;
         first_rounds.push(first_message);
         second_rounds.push(second_message);
         point.push(challenge);
@@ -1346,9 +1447,10 @@ where
     let mut point = Vec::with_capacity(rounds);
     let mut current_first = first_claim;
     let mut current_second = second_claim;
+    let mut scratch = Vec::new();
     for _ in 0..rounds {
-        let first_message = product_round_polynomial(&[&shared_a, &shared_b, &first])?;
-        let second_message = product_round_polynomial(&[&shared_a, &shared_b, &second])?;
+        let (first_message, second_message) =
+            shared_rounds::<F, true>(&shared_a, &shared_b, &first, &second);
         if polynomial_zero_plus_one(&first_message) != current_first
             || polynomial_zero_plus_one(&second_message) != current_second
         {
@@ -1359,10 +1461,10 @@ where
         let challenge = transcript.gen_challenge();
         current_first = polynomial_eval(&first_message, challenge);
         current_second = polynomial_eval(&second_message, challenge);
-        fold_mle_table(&mut shared_a, challenge)?;
-        fold_mle_table(&mut shared_b, challenge)?;
-        fold_mle_table(&mut first, challenge)?;
-        fold_mle_table(&mut second, challenge)?;
+        fold_mle_table(&mut scratch, &mut shared_a, challenge)?;
+        fold_mle_table(&mut scratch, &mut shared_b, challenge)?;
+        fold_mle_table(&mut scratch, &mut first, challenge)?;
+        fold_mle_table(&mut scratch, &mut second, challenge)?;
         first_rounds.push(first_message);
         second_rounds.push(second_message);
         point.push(challenge);
@@ -1411,9 +1513,117 @@ where
     Ok(((first_claim, second_claim), point))
 }
 
+/// Form both round messages in the same pass. A shared factor uses degree
+/// two. A shared product uses degree three. Absorption remains sequential.
+fn shared_rounds<F: PrimeField, const TWO: bool>(
+    a: &[F],
+    b: &[F],
+    first: &[F],
+    second: &[F],
+) -> (Vec<F>, Vec<F>) {
+    debug_assert_eq!(a.len(), first.len());
+    debug_assert_eq!(a.len(), second.len());
+    debug_assert!(!TWO || a.len() == b.len());
+    let op = |mut acc: [[F; 4]; 2], i: usize| {
+        let j = i * 2;
+        let u = a[j];
+        let v = a[j + 1] - u;
+        let (low, mid, high) = if TWO {
+            let w = b[j];
+            let z = b[j + 1] - w;
+            (u * w, u * z + v * w, v * z)
+        } else {
+            (u, v, F::zero())
+        };
+        for (s, t) in acc.iter_mut().zip([first, second]) {
+            let x = t[j];
+            let y = t[j + 1] - x;
+            s[0] += low * x;
+            s[1] += low * y + mid * x;
+            s[2] += mid * y;
+            if TWO {
+                s[2] += high * x;
+                s[3] += high * y;
+            }
+        }
+        acc
+    };
+    let identity = || [[F::zero(); 4]; 2];
+    let n = a.len() / 2;
+    #[cfg(not(feature = "parallel"))]
+    let sum = (0..n).fold(identity(), op);
+    #[cfg(feature = "parallel")]
+    let sum = if n >= 4096 {
+        (0..n)
+            .into_par_iter()
+            .with_min_len(512)
+            .fold(identity, op)
+            .reduce(identity, |mut x, y| {
+                for (row, add) in x.iter_mut().zip(y) {
+                    for (v, w) in row.iter_mut().zip(add) {
+                        *v += w;
+                    }
+                }
+                x
+            })
+    } else {
+        (0..n).fold(identity(), op)
+    };
+    let length = if TWO { 4 } else { 3 };
+    (sum[0][..length].to_vec(), sum[1][..length].to_vec())
+}
+
 /// Builds one sumcheck round polynomial for a product of multilinear factors.
 fn product_round_polynomial<F: PrimeField>(factors: &[&[F]]) -> Result<Vec<F>, Error> {
     validate_sumcheck_tables(factors)?;
+    // Coefficient convolution in registers, with parallel accumulation of field sums.
+    #[cfg(feature = "parallel")]
+    if matches!(factors.len(), 2 | 3) {
+        let op = |mut acc: [F; 4], i: usize| {
+            let j = 2 * i;
+            let a = factors[0][j];
+            let b = factors[0][j + 1] - a;
+            let c = factors[1][j];
+            let d = factors[1][j + 1] - c;
+            let low = a * c;
+            let mid = a * d + b * c;
+            let high = b * d;
+            if factors.len() == 2 {
+                acc[0] += low;
+                acc[1] += mid;
+                acc[2] += high;
+            } else {
+                let e = factors[2][j];
+                let f = factors[2][j + 1] - e;
+                acc[0] += low * e;
+                acc[1] += low * f + mid * e;
+                acc[2] += mid * f + high * e;
+                acc[3] += high * f;
+            }
+            acc
+        };
+        let n = factors[0].len() / 2;
+        let mut sum = if n >= 4096 {
+            (0..n)
+                .into_par_iter()
+                .with_min_len(512)
+                .fold(|| [F::zero(); 4], op)
+                .reduce(
+                    || [F::zero(); 4],
+                    |mut a, b| {
+                        for i in 0..4 {
+                            a[i] += b[i];
+                        }
+                        a
+                    },
+                )
+        } else {
+            (0..n).fold([F::zero(); 4], op)
+        }
+        .to_vec();
+        sum.truncate(factors.len() + 1);
+        return Ok(sum);
+    }
     let degree = factors.len();
     let mut result = vec![F::zero(); degree + 1];
     for pair in 0..factors[0].len() / 2 {
@@ -1454,9 +1664,22 @@ fn validate_sumcheck_tables<F: PrimeField>(tables: &[&[F]]) -> Result<(), Error>
 }
 
 /// Folds one multilinear evaluation table at a verifier challenge.
-fn fold_mle_table<F: PrimeField>(values: &mut Vec<F>, challenge: F) -> Result<(), Error> {
+fn fold_mle_table<F: PrimeField>(
+    scratch: &mut Vec<F>,
+    values: &mut Vec<F>,
+    challenge: F,
+) -> Result<(), Error> {
     if values.is_empty() || !values.len().is_power_of_two() {
         return Err(Error::EncodingError);
+    }
+    #[cfg(feature = "parallel")]
+    if values.len() >= 32768 {
+        values
+            .par_chunks_exact(2)
+            .map(|x| x[0] + challenge * (x[1] - x[0]))
+            .collect_into_vec(scratch);
+        core::mem::swap(values, scratch);
+        return Ok(());
     }
     let half = values.len() / 2;
     for index in 0..half {
@@ -1622,8 +1845,9 @@ where
         + Sync,
     Vec<F>: Borrow<H::Input>,
 {
+    let mut clock = Probe::new("batch");
     validate_batch_inputs(basefold, commitments, states, claims)?;
-    transcript.push_response(F::from_le_bytes_mod_order(b"quasar-basefold-batch"));
+    transcript.push(F::from_le_bytes_mod_order(b"quasar-basefold-batch"));
     let claim_weights = (0..claims.len())
         .map(|_| transcript.gen_challenge())
         .collect::<Vec<_>>();
@@ -1633,9 +1857,11 @@ where
         .map(|(claim, weight)| claim.value * weight)
         .sum();
     let groups = merge_batch_claims(states, claims, &claim_weights)?;
+    clock.lap("merge");
     let (sumcheck_rounds, common_point, terminal_claim) =
         prove_sum_of_products(initial_claim, groups, transcript)?;
 
+    clock.lap("sumcheck");
     let terminal_evals = states
         .iter()
         .map(|state| evaluate_mle(&state.bh_evals, &common_point))
@@ -1652,10 +1878,12 @@ where
         return Err(Error::InvalidCommitment);
     }
 
+    clock.lap("terminal");
     let combination_weights = (0..states.len())
         .map(|_| transcript.gen_challenge())
         .collect::<Vec<_>>();
     let virtual_evaluations = linear_combination_evaluations(states, &combination_weights)?;
+    clock.lap("virtual");
     let (virtual_commitment, virtual_state) = QuasarBasefoldPCS::<F, H>::commit_evaluation_vec(
         basefold,
         "quasar_virtual_batch".to_string(),
@@ -1664,20 +1892,23 @@ where
     )?;
     let virtual_commitment = virtual_commitment.commitment().clone();
     absorb_serialized(transcript, &virtual_commitment)?;
+    clock.lap("commit");
     let selection_seed = transcript.gen_challenge();
     let leaf_count = virtual_state.codeword.len() / 2;
-    let selection = SelectMat::<F>::sample(
+    let selection = SelectMat::<F>::sample_quasar(
         basefold.num_verifier_queries.min(leaf_count),
         leaf_count,
         selection_seed,
     );
     let row_queries = build_batch_row_queries(states, &virtual_state, &selection.selected_indices)?;
+    clock.lap("query");
     let basefold_proof = QuasarBasefoldPCS::<F, H>::open_owned_state(
         basefold,
         &virtual_commitment,
         common_point,
         virtual_state,
     )?;
+    clock.lap("basefold_open");
     Ok(QuasarBatchOpening {
         sumcheck_rounds,
         terminal_evals,
@@ -1721,7 +1952,7 @@ where
     {
         return Ok(false);
     }
-    transcript.push_response(F::from_le_bytes_mod_order(b"quasar-basefold-batch"));
+    transcript.push(F::from_le_bytes_mod_order(b"quasar-basefold-batch"));
     let claim_weights = (0..claims.len())
         .map(|_| transcript.gen_challenge())
         .collect::<Vec<_>>();
@@ -1757,7 +1988,7 @@ where
     absorb_serialized(transcript, &proof.virtual_commitment)?;
     let selection_seed = transcript.gen_challenge();
     let leaf_count = proof.virtual_commitment.codeword_len / 2;
-    let selection = SelectMat::<F>::sample(
+    let selection = SelectMat::<F>::sample_quasar(
         basefold.num_verifier_queries.min(leaf_count),
         leaf_count,
         selection_seed,
@@ -1900,8 +2131,21 @@ where
         {
             index
         } else {
-            groups.push((claim.point.clone(), vec![F::zero(); len]));
-            groups.len() - 1
+            #[cfg(feature = "parallel")]
+            {
+                let source = &states[claim.polynomial].bh_evals;
+                if source.len() != len {
+                    return Err(Error::EncodingError);
+                }
+                let buffer = source.par_iter().map(|&v| v * weight).collect();
+                groups.push((claim.point.clone(), buffer));
+                continue;
+            }
+            #[cfg(not(feature = "parallel"))]
+            {
+                groups.push((claim.point.clone(), vec![F::zero(); len]));
+                groups.len() - 1
+            }
         };
         let source = &states[claim.polynomial].bh_evals;
         #[cfg(feature = "parallel")]
@@ -1942,6 +2186,7 @@ where
     let mut proof = Vec::with_capacity(rounds);
     let mut point = Vec::with_capacity(rounds);
     let mut claim = initial_claim;
+    let mut scratch = Vec::new();
     for _ in 0..rounds {
         let mut message = vec![F::zero(); 3];
         for (left, right) in &terms {
@@ -1957,8 +2202,8 @@ where
         let challenge = transcript.gen_challenge();
         claim = polynomial_eval(&message, challenge);
         for (left, right) in &mut terms {
-            fold_mle_table(left, challenge)?;
-            fold_mle_table(right, challenge)?;
+            fold_mle_table(&mut scratch, left, challenge)?;
+            fold_mle_table(&mut scratch, right, challenge)?;
         }
         proof.push(message);
         point.push(challenge);
@@ -2145,13 +2390,13 @@ where
     Ok(&current == root)
 }
 
-/// Hashes two BaseFold Merkle children using the adapter's fixed Blake2s tree.
+/// Hashes two BaseFold Merkle children using the adapter's fixed BLAKE3 tree.
 fn hash_basefold_outputs<H>(left: &H::Output, right: &H::Output) -> H::Output
 where
     H: CRHScheme,
     H::Output: AsRef<[u8]> + From<Vec<u8>>,
 {
-    let mut hasher = Blake2s256::new();
+    let mut hasher = Blake3Digest::new();
     hasher.update(left.as_ref());
     hasher.update(right.as_ref());
     H::Output::from(hasher.finalize().to_vec())
@@ -2159,6 +2404,15 @@ where
 
 /// Expands a multilinear point into its Boolean equality weights.
 fn equality_weights<F: PrimeField>(point: &[F]) -> Vec<F> {
+    #[cfg(feature = "parallel")]
+    if (16..=30).contains(&point.len()) {
+        let (lo, hi) = point.split_at(point.len() / 2);
+        let (a, b) = (equality_weights(lo), equality_weights(hi));
+        return (0..1usize << point.len())
+            .into_par_iter()
+            .map(|i| a[i & (a.len() - 1)] * b[i >> lo.len()])
+            .collect();
+    }
     let mut weights = vec![F::one()];
     for challenge in point {
         let previous_len = weights.len();
@@ -2206,6 +2460,16 @@ fn evaluate_mle<F: PrimeField>(values: &[F], point: &[F]) -> Result<F, Error> {
     if values.len() != expected_len {
         return Err(Error::InvalidNumberOfVariables);
     }
+    #[cfg(feature = "parallel")]
+    if point.len() >= 16 && point.len() <= 30 {
+        let (lo, hi) = point.split_at(point.len() / 2);
+        let (a, b) = (equality_weights(lo), equality_weights(hi));
+        return Ok(values
+            .par_chunks_exact(a.len())
+            .zip(b.par_iter())
+            .map(|(chunk, &weight)| weight * chunk.iter().zip(&a).map(|(&x, y)| x * y).sum::<F>())
+            .sum());
+    }
     inner_product(values, &equality_weights(point))
 }
 
@@ -2215,6 +2479,14 @@ fn inner_product<F: PrimeField>(left: &[F], right: &[F]) -> Result<F, Error> {
         return Err(Error::IncorrectInputLength(
             "inner-product input lengths differ".into(),
         ));
+    }
+    #[cfg(feature = "parallel")]
+    if left.len() >= 131072 {
+        return Ok(left
+            .par_iter()
+            .zip(right.par_iter())
+            .map(|(a, b)| *a * b)
+            .sum());
     }
     Ok(left
         .iter()
@@ -2248,7 +2520,7 @@ impl QuasarSponge {
         if self.squeezing {
             return;
         }
-        let mut hasher = Blake2s256::new();
+        let mut hasher = Blake3Digest::new();
         hasher.update(b"brakefold-quasar-basefold-sponge-state");
         hasher.update((self.state.len() as u64).to_le_bytes());
         hasher.update(&self.state);
@@ -2260,7 +2532,7 @@ impl QuasarSponge {
     /// Derives the next deterministic output block from the sponge state.
     fn squeeze_block(&mut self) -> Vec<u8> {
         self.begin_squeeze();
-        let mut hasher = Blake2s256::new();
+        let mut hasher = Blake3Digest::new();
         hasher.update(b"brakefold-quasar-basefold-sponge-output");
         hasher.update(&self.state);
         hasher.update(self.counter.to_le_bytes());
@@ -2388,12 +2660,12 @@ mod tests {
             Ok(())
         }
 
-        /// Hashes a field vector using canonical encodings and Blake2s.
+        /// Hashes a field vector using canonical encodings and BLAKE3.
         fn evaluate<T: Borrow<Self::Input>>(
             _: &Self::Parameters,
             input: T,
         ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-            let mut hasher = Blake2s256::new();
+            let mut hasher = Blake3Digest::new();
             let mut bytes = Vec::new();
             for value in input.borrow() {
                 bytes.clear();
@@ -2406,9 +2678,9 @@ mod tests {
         }
     }
 
-    struct Blake2sHasher;
+    struct Blake3Hasher;
 
-    impl CRHScheme for Blake2sHasher {
+    impl CRHScheme for Blake3Hasher {
         type Input = Vec<u8>;
         type Output = Vec<u8>;
         type Parameters = ();
@@ -2418,18 +2690,18 @@ mod tests {
             Ok(())
         }
 
-        /// Hashes one byte vector with Blake2s.
+        /// Hashes one byte vector with BLAKE3.
         fn evaluate<T: Borrow<Self::Input>>(
             _: &Self::Parameters,
             input: T,
         ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-            let mut hasher = Blake2s256::new();
+            let mut hasher = Blake3Digest::new();
             hasher.update(input.borrow());
             Ok(hasher.finalize().to_vec())
         }
     }
 
-    impl TwoToOneCRHScheme for Blake2sHasher {
+    impl TwoToOneCRHScheme for Blake3Hasher {
         type Input = Vec<u8>;
         type Output = Vec<u8>;
         type Parameters = ();
@@ -2439,13 +2711,13 @@ mod tests {
             Ok(())
         }
 
-        /// Hashes two child digests with Blake2s.
+        /// Hashes two child digests with BLAKE3.
         fn evaluate<T: Borrow<Self::Input>>(
             _: &Self::Parameters,
             left: T,
             right: T,
         ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-            let mut hasher = Blake2s256::new();
+            let mut hasher = Blake3Digest::new();
             hasher.update(left.borrow());
             hasher.update(right.borrow());
             Ok(hasher.finalize().to_vec())
@@ -2469,7 +2741,7 @@ mod tests {
         type LeafInnerDigestConverter = IdentityDigestConverter<Vec<u8>>;
         type InnerDigest = Vec<u8>;
         type LeafHash = LeafIdentityHasher;
-        type TwoToOneHash = Blake2sHasher;
+        type TwoToOneHash = Blake3Hasher;
     }
 
     type TestPC = QuasarPC<Fr, MerkleTreeParams, FieldToBytesHasher>;
@@ -2533,5 +2805,32 @@ mod tests {
         assert!(!pc
             .verify(&vk, &commitment, &point, value, &proof)
             .unwrap_or(false));
+    }
+}
+
+#[cfg(feature = "std")]
+struct Probe {
+    section: &'static str,
+    mark: Option<std::time::Instant>,
+}
+#[cfg(feature = "std")]
+impl Probe {
+    fn new(section: &'static str) -> Self {
+        Self {
+            section,
+            mark: (std::env::var("QUASAR_TIMING").as_deref() == Ok("1"))
+                .then(std::time::Instant::now),
+        }
+    }
+    fn lap(&mut self, stage: &'static str) {
+        if let Some(t) = self.mark {
+            eprintln!(
+                "[quasar] section={} stage={} seconds={:.9}",
+                self.section,
+                stage,
+                t.elapsed().as_secs_f64()
+            );
+            self.mark = Some(std::time::Instant::now());
+        }
     }
 }

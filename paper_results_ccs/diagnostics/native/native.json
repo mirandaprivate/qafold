@@ -5,21 +5,14 @@
     "brakefold/bench/experiment_ligero_qa.rs": "c05b0c368c83a38f517993542c93a1221d9387c0d39a595cf6c85c49823a9db2",
     "brakefold/bench/experiment_ligero_qa_b3.rs": "4c50396c51ce45aa6b0e98e0aeace8484350f7471438dbcfb1db5147132d5bfc",
     "brakefold/bench/experiment_ligero_qa_owned.rs": "406f5bd7ebb67a334d30094c4aaeb528d378b16f55427e7d8680a0b05089dbd6",
-    "brakefold/bench/experiment_ligero_qa_rows.rs": "e6a0073f6009316397f687352eb7029c46fd9ea513d8112d3560d3e9b212f188",
-    "brakefold/bench/experiment_quasar.rs": "6d0b7ec5ce81bd533d8433b2470913fedab245d10a992b0eb2abaeb65b7babfa",
     "brakefold/src/pc_brakedown.rs": "82acd1109f3028aa00b7fc958f4cef6e7b44ff21140426b170a0fcd5a92295b8",
-    "brakefold/src/qafold/encoding/row_major.rs": "dfa6730af8c7a0d68efd3871737fae6451047a000e2e7f78b4e4843d8404a823",
-    "brakefold/src/quasar.rs": "99590df8400d8bf5d1216e94f451a4b8df5a8455ae2a25eb8649c45813288b20",
-    "poly-commit/src/linear_codes/basefold/mod.rs": "85c2d825fafa3ec6e7d5ba19913c82464f424085af63c5a273f20d7a6b6eee7f"
+    "brakefold/src/qafold/encoding/row_major.rs": "dfa6730af8c7a0d68efd3871737fae6451047a000e2e7f78b4e4843d8404a823"
   },
   "binaries": {
     "b3": "f59241b4f7ad3717a6699c600936e39f30f43d2b9d25a86dee6a595b41f34052",
     "brakedown": "4a134476f3a3d4b602670a2ccc38732faf094e87b5a233f7465e865ab2fb6998",
-    "direct": "06ef8ee6572687969d1f0f7405cdde7af69427754e40ea70418d57af3a3e1d1c",
     "ligero": "b9c67b20bf74c30172dd1b798b8dd2d4ecd94e3af2e9f2a45f8c642ef8d4f032",
-    "owned": "2898a4eadcf4a01a4153259bd8a6419d188056b4bbd760e4dccb0a751acd594a",
-    "qa64": "e6360e2840fd5cecfa715fc5355e8aa4bf9f5b8a48521223fb795bf4e6f603a5",
-    "quasar": "63bca1367e87e2bfa20438eb993202231007c3e541ef406cfa8a0a69e42b151f"
+    "owned": "2898a4eadcf4a01a4153259bd8a6419d188056b4bbd760e4dccb0a751acd594a"
   },
   "build": [
     "cargo",
@@ -37,25 +30,17 @@
     "--bench",
     "experiment_ligero_qa_b3",
     "--bench",
-    "experiment_ligero_qa_owned",
-    "--bench",
-    "experiment_ligero_qa_rows",
-    "--bench",
-    "experiment_qafold_short_nonacc",
-    "--bench",
-    "experiment_quasar"
+    "experiment_ligero_qa_owned"
   ],
   "compiler": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)\nbinary: rustc\ncommit-hash: ac7f9ec7da74d37fd28667c86bf117a39ba5b02a\ncommit-date: 2026-03-20\nhost: x86_64-unknown-linux-gnu\nrelease: 1.96.0-nightly\nLLVM version: 22.1.0\n",
   "flags": "-C target-cpu=native",
+  "joint_manifest_sha256": "e25a5f3b4950f3c7d62b865185c0e1c57a61d91f96995fbd31e2ad0337eb65bb",
   "lock_sha256": "f0b952742eda86b2e9bc955d848244c23f40127e0c450c153c541d5a75f9fd8e",
   "sources_sha256": "48b4635a5ea063e8049b499b2532a096fcb49c32835cb0c12c645ac8bc247d72",
   "targets": {
     "b3": "experiment_ligero_qa_b3",
     "brakedown": "experiment_brake",
-    "direct": "experiment_ligero_qa_rows",
     "ligero": "experiment_ligero_qa",
-    "owned": "experiment_ligero_qa_owned",
-    "qa64": "experiment_qafold_short_nonacc",
-    "quasar": "experiment_quasar"
+    "owned": "experiment_ligero_qa_owned"
   }
 }

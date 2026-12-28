@@ -6,3 +6,6 @@ pub mod poseidon;
 pub use batch_r1cs::BatchConstraints;
 pub use fs_trans::FiatShamir;
 pub use helper_trans::Transcript;
+
+mod blake3_digest;
+pub use blake3_digest::Blake3Digest;

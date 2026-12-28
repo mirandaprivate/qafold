@@ -13,12 +13,12 @@ The provenance comparison on 2026-10-24 used upstream revision [`8d5adcee84e8bb8
 
 ## Source correspondence and limits
 
-The comparison considered current `.rs` and `.toml` files, mapped upstream `plonkish_backend/` to local `zktools/`, and mapped upstream `benchmark/` to local `benchmark/`.
+The provenance check covered the original `.rs` and `.toml` files, mapped upstream `plonkish_backend/` to local `zktools/`, and mapped upstream `benchmark/` to local `benchmark/`.
 
 | Local directory | Corresponding upstream files | Byte-identical | Crate-name replacement only | Modified | Added relative to snapshot |
 |---|---:|---:|---:|---:|---:|
 | `zktools/` | 50 | 3 | 1 | 46 | 20 |
-| `benchmark/` | 7 | 1 | 0 | 6 | 7 |
+| `benchmark/` | 7 | 1 | 0 | 6 | 2 |
 
 The matching source and recorded rename establish ancestry. They do not identify the authors of every local change. The following 27 files are project additions relative to the inspected upstream snapshot; their authorship and any separate source provenance were not independently checked by this comparison:
 
@@ -42,13 +42,8 @@ The matching source and recorded rename establish ancestry. They do not identify
 - `zktools/src/util/mersenne_61_mont.rs`
 - `zktools/src/util/new_fields.rs`
 - `zktools/src/util/play_field.rs`
-- `benchmark/benches/basefold_experiment.rs`
 - `benchmark/benches/blaze_experiment.rs`
-- `benchmark/benches/brakedown_bench.rs`
-- `benchmark/benches/gemini_experiment.rs`
-- `benchmark/benches/pcs_bench.rs`
 - `benchmark/benches/zeromorph_fri_experiment.rs`
-- `benchmark/src/BasefoldParams.rs`
 
 Restoring the upstream notice does not assign ownership or extend its scope to unverified additions. No license declaration in a Cargo manifest has been changed by this restoration. `plonky2_util/` has its own MIT and Apache notices and is outside this comparison.
 

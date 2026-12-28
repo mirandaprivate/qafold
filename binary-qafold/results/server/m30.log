@@ -1,0 +1,6 @@
+F4Poly128 N=2^30 bytes=17179869184 threads=32 seed=20261119 Castor RS-BEEP queries=67 stages=6 rbr=100.175
+QA 0 log_K=25 joint_rows=32 delta=0.411422282 distance=27610083 queries=262 tags=35 setup_bits=100.00004 outer_rbr=100.1753
+QA 1 log_K=20 joint_rows=64 delta=0.430883408 distance=903629 queries=246 tags=66 setup_bits=100.00205 outer_rbr=100.0312
+QA 2 log_K=15 joint_rows=64 delta=0.450363159 distance=29516 queries=232 tags=61 setup_bits=100.00560 outer_rbr=100.3717
+QA 3 log_K=10 joint_rows=64 delta=0.469726563 distance=963 queries=205 tags=59 setup_bits=100.89999 outer_rbr=100.0707
+setup_s castor=2.053561 binary_qa=1.154412

@@ -9,7 +9,7 @@ from native import order
 def formal_native(procs):
     tags={f'{name}-{i}' for name in order for i in range(1,4)}
     selected=[r for r in procs if r['tag'] in tags]
-    assert len(selected)==len(tags)==24
+    assert len(selected)==len(tags)
     return selected
 
 def low_activity(procs):
@@ -35,7 +35,7 @@ def summarize(table,procs,out,primary=True):
             assert main_first or max(p['ended'] for p in b)<min(p['started'] for p in a)
             with (out/'trials.csv').open(newline='') as f:
                 main_rows=[r for r in csv.DictReader(f) if r['scheme'] in order]
-            assert len(main_rows)==len(records)==24
+            assert len(main_rows)==len(records)==3*len(order)
             def key(r):
                 return tuple(str(r.get(k,'')) for k in
                              ('tag','claim','cm_hash','proof_hash','proof_bytes'))
@@ -78,25 +78,3 @@ def summarize(table,procs,out,primary=True):
     audit.write_csv(out/'diagnostic-processes.csv',processes)
     audit.write_csv(out/'diagnostic-comparison.csv',results)
     return results
-
-def paragraph(results):
-    out=['## Configuration and workload checks','',
-        'The main sample and the separate checks below are disjoint. The latter use the original machine. They remain fixed when replaying measurements from a different machine. Each time is a median of three trials.','',
-        '| Scheme | Separate check | Check P (s) | Main P (s) | Check opening (MiB) | Main opening (MiB) | Check V (ms) | Main V (ms) |',
-        '|:--|:--|--:|--:|--:|--:|--:|--:|']
-    for r in results:
-        f=lambda k:f"{r[k]:.2f}"
-        out.append('| '+' | '.join([ledger.NAMES[r['scheme']],r['diagnostic'],f('diagnostic_s'),f('main_s'),
-                          '%.3f'%(r['diagnostic_proof_bytes']/2**20),'%.3f'%(r['main_proof_bytes']/2**20),
-                          f('diagnostic_verify_ms'),f('main_verify_ms')])+' |')
-    out+=['','The Binary HyperFold command defaults to the analytic distance mode with 1,281 queries. The authors’ configuration uses primal-dual with 2,001 queries. We keep the analytic timing separate. Both have the same input length, field, arity and inverse rate.']
-    if len(results)>1:
-        out+=['','We repeat the eight local drivers as a block, with a full warmup and three passes in each block. The original comparison uses the first block unless only the repeat satisfies the low-activity rule. That rule requires host samples covering at least 80% of each of the 24 measured processes and fewer than two busy sibling CPUs on average in every process. The rule uses no prover times. We never mix blocks or select the faster trial. Shared caches, memory traffic and other host conditions can also affect timing.']
-    primary_blocks={r['main_block'] for r in results if r.get('main_block')}
-    if primary_blocks:
-        assert len(primary_blocks)==1
-        selected=primary_blocks.pop()
-        qa,=[r for r in results if r['scheme']=='qa64']
-        out+=['', f"The {selected} block supplies the paper results. All 24 paired records agree on the evaluation claim, proof digest and length, as well as the commitment digest where available. QAFold has a median of {qa['main_s']:.2f} s in the selected block and {qa['diagnostic_s']:.2f} s in the other block. The difference describes run-to-run variation on a shared machine."]
-    out+=['','See [diagnostic-comparison.csv](diagnostic-comparison.csv), [diagnostic-trials.csv](diagnostic-trials.csv) and [diagnostic-processes.csv](diagnostic-processes.csv) for the separate records.','']
-    return '\n'.join(out)

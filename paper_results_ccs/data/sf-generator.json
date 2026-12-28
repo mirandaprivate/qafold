@@ -4,7 +4,6 @@
     "spinfold-build/check-generator",
     "2",
     "22",
-    "23",
     "24"
   ],
   "env": {
@@ -13,7 +12,7 @@
     "OMP_DYNAMIC": "FALSE",
     "LC_ALL": "C"
   },
-  "started": "2026-12-26T12:36:01.662139+00:00",
+  "started": "2026-12-27T07:50:09.840981+00:00",
   "cpus": [
     0,
     1,
@@ -179,16 +178,16 @@
     ]
   ],
   "cpu_observer": 16,
-  "max_mib_before": 235451,
-  "binary_sha256": "c72e367af635c587481f3b235b5af7b77d1d0ab941691ff3869ec5db1aab584d",
+  "max_mib_before": 372137,
+  "binary_sha256": "9b1faa252c8d42357f93056c0f540b14cd1bb52d85e32b6475f96e211d064d76",
   "hz": 100,
   "limit_address_space_gib": 132.0,
   "sample_interval_s": 0.1,
   "exit": 0,
-  "ended": "2026-12-26T12:36:42.690546+00:00",
-  "wall_s": 41.00507968105376,
-  "user_s": 262.238262,
-  "system_s": 20.086096,
+  "ended": "2026-12-27T07:50:34.501174+00:00",
+  "wall_s": 24.636907851090655,
+  "user_s": 107.286283,
+  "system_s": 13.405164,
   "interleaved": true,
   "masks": [
     [
@@ -228,7 +227,7 @@
   ],
   "peak_tasks": 32,
   "peak_active": 32,
-  "sampled_peak_kib": 6789500,
-  "log_sha256": "5889e2d1e1a1b0e81ad6e470e77961399a5acbdcfd07c1978d02a7ef832aff28",
-  "cpu_sha256": "6ff0908d2cb838f67bfb614fec579a7a751d9ce14c8ce4a7203e902711da51c0"
+  "sampled_peak_kib": 6752924,
+  "log_sha256": "09a543e61dba1cfe8c34261674d0be18561ad67aae3293076b39aee46ade5742",
+  "cpu_sha256": "c6d29f4ce073dc6d623506c0c3250ab520df1334fcd2375ea902d3c8083e238c"
 }

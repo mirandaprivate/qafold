@@ -66,7 +66,7 @@ def main():
     else:f.write_text(json.dumps(logs,indent=2,sort_keys=True)+'\n')
     start()
     resource.setrlimit(resource.RLIMIT_AS,(341<<30,341<<30))
-    for k,suite in [(18,'s'),(20,'m'),(22,'l'),(24,'xl')]:
+    for k,suite in [(20,'m'),(22,'l'),(24,'xl')]:
         tag='labinius-'+str(k)
         if not (P/(tag+'.json')).exists():
             run(tag,[exes['lattice'],'--suite',suite],dict(BENCH_CPU=3),interval=.1,one=True)

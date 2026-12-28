@@ -27,7 +27,12 @@ pub(crate) mod utils;
 
 mod brakedown;
 
+// The two module scopes bind the shared BaseFold implementation to
+// distinct, compile-time hash suites. Existing callers retain their roots.
+#[path = "basefold/legacy_hash.rs"]
+mod basefold_hash;
 mod basefold;
+pub mod quasar;
 
 mod circle_fri;
 

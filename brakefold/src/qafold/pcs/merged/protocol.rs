@@ -189,6 +189,7 @@ impl<B: ShortBaseField> ShortQaNonaccPC<B> {
         Ok((
             commitment,
             ShortQaFoldCommitmentCache {
+                systematic_columns: None,
                 encoded_entries,
                 n_ext_rows,
                 n_cols,
@@ -623,7 +624,7 @@ impl<B: ShortBaseField> ShortQaFoldPC<B> {
         let top_cols = pp.sequence.base_columns()?;
         if cache.n_ext_rows != top_code.codeword_len()?
             || cache.n_cols != top_cols
-            || cache.encoded_entries.len() != cache.n_ext_rows * top_cols
+            || !cache.valid_top(top_rows, top_cols)
         {
             return Err(Error::EncodingError);
         }
@@ -634,14 +635,7 @@ impl<B: ShortBaseField> ShortQaFoldPC<B> {
             eprintln!("[qa-open] stage=validate_and_weights seconds={:.6}", started.elapsed().as_secs_f64());
             phase_started = Some(std::time::Instant::now());
         }
-        let opening_vector = base_systematic_row_projection_with_layout::<B>(
-            &cache.encoded_entries,
-            cache.n_ext_rows,
-            top_rows,
-            top_cols,
-            &row_weights,
-            cache.row_major,
-        )?;
+        let opening_vector = cache.project_systematic(top_rows, top_cols, &row_weights, true)?;
         let claimed_value = inner_product(&opening_vector, &col_weights)?;
         if let Some(started) = phase_started {
             eprintln!("[qa-open] stage=top_projection seconds={:.6}", started.elapsed().as_secs_f64());

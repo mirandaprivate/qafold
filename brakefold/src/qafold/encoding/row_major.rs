@@ -12,6 +12,20 @@ use std::time::{Duration, Instant};
 #[path = "avx512.rs"]
 mod avx512;
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn project_rows(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+    avx512::deferred::project_rows(entries, weights, column_sum)
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn project_columns(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+    avx512::deferred::project_columns(entries, weights, column_sum)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[path = "tiles.rs"]
+mod tiles;
+
 #[path = "memory.rs"]
 mod memory;
 
@@ -282,6 +296,26 @@ fn stream_tile_rows(rows: usize, cols: usize) -> usize {
     power.min(rows)
 }
 
+/// A single vector has no outer column parallelism. Keep each final
+/// 16K-element transform local, including its last three dimensions.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn wht_projection_512(values: &mut [F]) -> Result<(), Error> {
+    if !values.len().is_power_of_two() || values.len() < 8 || !RowKernel::Avx512.supported() {
+        return Err(Error::EncodingError);
+    }
+    let mut block = values.len();
+    while block > 16384 {
+        let lanes = 1usize << (block / 16384).trailing_zeros().min(4);
+        wht_rows_upper_pass(values, block, lanes, RowKernel::Avx512, true);
+        block /= lanes;
+    }
+    values.par_chunks_exact_mut(block).for_each(|tile| {
+        // SAFETY: the kernel is available and each worker owns complete lanes.
+        unsafe { avx512::deferred::transform(tile, 1, None) };
+    });
+    Ok(())
+}
+
 /// One upper pass with up to four commuting WHT dimensions fused in a small strip.
 fn wht_rows_upper_pass(
     values: &mut [F], block_len: usize, lanes: usize, kernel: RowKernel,
@@ -340,6 +374,7 @@ struct RowEncodeProfile {
     scale_worker_ns: [AtomicU64; 2],
     callback_worker_ns: [AtomicU64; 2],
     tile_count: [AtomicU64; 2],
+    tiles: [AtomicU64; 3],
     systematic_wall_ns: AtomicU64,
     systematic_callback_worker_ns: AtomicU64,
     systematic_tile_count: AtomicU64,
@@ -347,13 +382,26 @@ struct RowEncodeProfile {
 
 impl RowEncodeProfile {
     fn report(&self, rows: usize, cols: usize, initialization: Duration,
-              input_drop: Duration, encoding_and_drop: Duration) {
+              input_drop: Option<Duration>, encoding_and_drop: Duration) {
         let seconds = |value: &AtomicU64| value.load(AtomicOrdering::Relaxed) as f64 * 1e-9;
         eprintln!("[qa-encode-profile] mode=production_no_extra_barriers rows={rows} cols={cols} systematic_index2={} counters=overlapping_not_additive",
                   self.systematic.load(AtomicOrdering::Relaxed));
         eprintln!("[qa-encode-profile] stage=input_initialization scope=wall seconds={:.9}", initialization.as_secs_f64());
-        eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
-        eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+        if let Some(input_drop) = input_drop {
+            eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
+            eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+        } else {
+            eprintln!("[qa-encode-profile] stage=parity_finish scope=wall systematic_input=retained_until_open seconds={:.9}", encoding_and_drop.as_secs_f64());
+        }
+        if self.tiles[0].load(AtomicOrdering::Relaxed) > 0 {
+            eprintln!("[qa-encode-profile] input_initialization_includes=transpose,systematic_hash,low_wht");
+            for (label, time) in ["middle_wht", "high_wht_scale_wht", "middle_low_wht_and_parity_hash"]
+                .iter().zip(&self.tiles)
+            {
+                eprintln!("[qa-encode-profile] stage={label} scope=wall seconds={:.9}", seconds(time));
+            }
+            return;
+        }
         eprintln!("[qa-encode-profile] stage=systematic_publish scope=wall overlaps=parity_wht_and_input_drop seconds={:.9}", seconds(&self.systematic_wall_ns));
         eprintln!("[qa-encode-profile] stage=systematic_leaf_callback scope=worker_elapsed_sum tiles={} seconds={:.9}",
                   self.systematic_tile_count.load(AtomicOrdering::Relaxed), seconds(&self.systematic_callback_worker_ns));
@@ -678,7 +726,7 @@ pub fn encode_columns_to_rows_owned_with<C>(
 where
     C: Fn(usize, &[F]) -> Result<(), Error> + Sync,
 {
-    let mut output = initialize_columns_as_rows(code, message, cols, kernel)?;
+    let mut output = initialize_columns_as_rows(code, message, cols, kernel, |_, _, _| Ok(()))?;
     encode_initialized_rows_with(code, cols, &mut output, kernel, &on_rows)?;
     Ok(output)
 }
@@ -700,7 +748,19 @@ where
     let profile = (std::env::var("QA_COMMIT_PROFILE").as_deref() == Ok("1"))
         .then(RowEncodeProfile::default);
     let initialization_start = profile.as_ref().map(|_| Instant::now());
-    let mut output = initialize_columns_as_rows(code, &message, cols, kernel)?;
+    #[cfg(target_arch = "x86_64")]
+    let tiled = tiles::enabled(code, cols, kernel);
+    let mut output = initialize_columns_as_rows(
+        code, &message, cols, kernel, |row, systematic, _parity| {
+            #[cfg(target_arch = "x86_64")]
+            if tiled {
+                tiles::start(_parity);
+                return on_rows(row, systematic);
+            }
+            let _ = (row, systematic);
+            Ok(())
+        },
+    )?;
     let initialization = initialization_start.map(|started| started.elapsed());
     let joined_start = profile.as_ref().map(|_| Instant::now());
     let (input_drop, encoded) = rayon::join(
@@ -709,14 +769,135 @@ where
             drop(message);
             started.map(|started| started.elapsed())
         },
-        || encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref()),
+        || {
+            #[cfg(target_arch = "x86_64")]
+            if tiled {
+                let parity = &mut output[code.message_len() * cols..];
+                if let Some(profile) = &profile {
+                    profile.systematic.store(true, AtomicOrdering::Relaxed);
+                }
+                return tiles::finish(parity, &code.alphas()[1], &on_rows, profile.as_ref());
+            }
+            encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref())
+        },
     );
     if let (Some(profile), Some(initialization), Some(input_drop), Some(joined_start)) =
         (profile.as_ref(), initialization, input_drop, joined_start) {
-        profile.report(code.message_len(), cols, initialization, input_drop, joined_start.elapsed());
+        profile.report(code.message_len(), cols, initialization, Some(input_drop), joined_start.elapsed());
     }
     encoded?;
     Ok(output)
+}
+
+/// Allocate capacity without populating pages. Large allocations request the
+/// same Linux THP policy as the encoder. There is no fallback cost on failure
+/// beyond the hint itself. QA_CODEWORD_HUGEPAGES=0 disables the hint.
+pub fn buffer_with_capacity<T>(capacity: usize) -> Vec<T> {
+    let mut buffer = Vec::<T>::with_capacity(capacity);
+    let bytes = capacity * core::mem::size_of::<T>();
+    // SAFETY: the fresh allocation owns the entire range. The helper reads
+    // no bytes and only advises complete pages inside that range.
+    unsafe {
+        let _ = memory::advise_codeword_hugepages(buffer.as_mut_ptr().cast(), bytes);
+    }
+    buffer
+}
+
+fn transpose_tile(
+    message: &[F],
+    rows: usize,
+    cols: usize,
+    start_row: usize,
+    first: &mut [std::mem::MaybeUninit<F>],
+) {
+    debug_assert_eq!(first.len() % cols, 0);
+    // Complete four adjacent 16-byte fields before moving to the
+    // next row. Each source slice is sequential.
+    for col in (0..cols).step_by(4) {
+        if col + 4 <= cols {
+            let i = col * rows + start_row;
+            let len = first.len() / cols;
+            let a = &message[i..i + len];
+            let b = &message[i + rows..i + rows + len];
+            let c = &message[i + 2 * rows..i + 2 * rows + len];
+            let d = &message[i + 3 * rows..i + 3 * rows + len];
+            for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+                let dst = &mut row[col..col + 4];
+                dst[0].write(a[j]);
+                dst[1].write(b[j]);
+                dst[2].write(c[j]);
+                dst[3].write(d[j]);
+            }
+        } else {
+            for column in col..cols {
+                for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+                    row[column].write(message[column * rows + start_row + j]);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn can_keep_columns(code: &ShortQaCode<F>, cols: usize, kernel: RowKernel) -> bool {
+    tiles::enabled(code, cols, kernel)
+        && kernel.supported()
+        && std::is_x86_feature_detected!("avx512ifma")
+}
+
+/// The input already is the systematic codeword. Transpose each tile into the
+/// future parity allocation, authenticate its rows, then overwrite just that
+/// tile with the low WHT. All systematic callbacks finish before parity output.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn encode_parity_with<C>(
+    code: &ShortQaCode<F>,
+    message: &[F],
+    cols: usize,
+    kernel: RowKernel,
+    on_rows: C,
+) -> Result<Vec<F>, Error>
+where
+    C: Fn(usize, &[F]) -> Result<(), Error> + Sync,
+{
+    let rows = code.message_len();
+    if !can_keep_columns(code, cols, kernel)
+        || rows.checked_mul(cols) != Some(message.len())
+        || rows.checked_mul(2) != Some(code.codeword_len()?)
+    {
+        return Err(Error::EncodingError);
+    }
+    let profile =
+        (std::env::var("QA_COMMIT_PROFILE").as_deref() == Ok("1")).then(RowEncodeProfile::default);
+    let start = profile.as_ref().map(|_| Instant::now());
+    let mut parity = buffer_with_capacity::<F>(message.len());
+    let tile_rows = stream_tile_rows(rows, cols);
+    parity.spare_capacity_mut()[..message.len()]
+        .par_chunks_mut(tile_rows * cols)
+        .enumerate()
+        .try_for_each(|(i, uninit)| {
+            let offset = i * tile_rows;
+            transpose_tile(message, rows, cols, offset, uninit);
+            // SAFETY: transpose_tile initialized all complete rows of this
+            // disjoint tile. F is Copy and an error leaves parity.len() at 0.
+            let tile = unsafe {
+                std::slice::from_raw_parts_mut(uninit.as_mut_ptr().cast::<F>(), uninit.len())
+            };
+            on_rows(offset, tile)?;
+            tiles::start(tile);
+            Ok::<(), Error>(())
+        })?;
+    // SAFETY: all chunks, including the last, have joined successfully.
+    unsafe {
+        parity.set_len(message.len());
+    }
+    let first = start.map(|t| t.elapsed());
+    let next = profile.as_ref().map(|_| Instant::now());
+    tiles::finish(&mut parity, &code.alphas()[1], &on_rows, profile.as_ref())?;
+    if let (Some(p), Some(init), Some(t)) = (profile, first, next) {
+        p.systematic.store(true, AtomicOrdering::Relaxed);
+        p.report(rows, cols, init, None, t.elapsed());
+    }
+    Ok(parity)
 }
 
 fn initialize_columns_as_rows(
@@ -724,6 +905,7 @@ fn initialize_columns_as_rows(
     message: &[F],
     cols: usize,
     kernel: RowKernel,
+    finalize: impl Fn(usize, &[F], &mut [F]) -> Result<(), Error> + Sync,
 ) -> Result<Vec<F>, Error> {
     let output_len = code
         .codeword_len()?
@@ -752,16 +934,16 @@ fn initialize_columns_as_rows(
             .par_chunks_mut(tile_rows * cols)
             .zip(second.par_chunks_mut(tile_rows * cols))
             .enumerate()
-            .for_each(|(tile_index, (first, second))| {
+            .try_for_each(|(tile_index, (first, second))| {
                 let start_row = tile_index * tile_rows;
-                for column in 0..cols {
-                    for row in 0..first.len() / cols {
-                        let value = message[column * rows + start_row + row];
-                        first[row * cols + column].write(value);
-                        second[row * cols + column].write(value);
-                    }
-                }
-            });
+                transpose_tile(message, rows, cols, start_row, first);
+                second.copy_from_slice(first);
+                // SAFETY: the loop has written all columns of each row,
+                // and the two disjoint tiles are owned by this worker.
+                let first = unsafe { std::slice::from_raw_parts(first.as_ptr().cast::<F>(), first.len()) };
+                let second = unsafe { std::slice::from_raw_parts_mut(second.as_mut_ptr().cast::<F>(), second.len()) };
+                finalize(start_row, first, second)
+            })?;
     } else {
         uninitialized
             .par_chunks_mut(message.len())
@@ -895,6 +1077,55 @@ mod tests {
             let code = ShortQaCode::<F>::from_group_algebra(coefficients).unwrap();
             assert!(!code.has_systematic_first_block());
             check_streamed_code(&code, cols, &mut rng);
+        }
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn deferred_tiles_match_scalar_at_limb_boundaries() {
+        if !RowKernel::Avx512.supported() {
+            return;
+        }
+        let mut rng = StdRng::seed_from_u64(0x5141_5449_4c45);
+        let p = (1u128 << 127) - 1;
+        let raw = [0, 1, (1 << 42) - 1, 1 << 42, (1 << 84) - 1, 1 << 84, p - 2, p - 1];
+        for log in 6..=12 {
+            let cols = 32;
+            let mut v: Vec<_> = (0..cols * (1 << log))
+                .map(|i| {
+                    if i % cols >= 24 {
+                        return F::rand(&mut rng);
+                    }
+                    let x = match i % cols / 8 {
+                        0 => raw[i % 8],
+                        1 => raw[(i + i / cols) % 8],
+                        _ if (i / cols) % 2 == 0 => p - 1,
+                        _ => 0,
+                    };
+                    F::new_unchecked(BigInt([x as u64, (x >> 64) as u64]))
+                })
+                .collect();
+            let mut expected = v.clone();
+            wht_rows(&mut expected, cols, RowKernel::Scalar).unwrap();
+            if std::is_x86_feature_detected!("avx512ifma") {
+                let scales: Vec<_> = (0..1 << log)
+                    .map(|i| if i % 2 == 0 { v[(i / 2) % 8] } else { F::rand(&mut rng) })
+                    .collect();
+                let mut reference = expected.clone();
+                for (row, alpha) in reference.chunks_exact_mut(cols).zip(&scales) {
+                    for x in row {
+                        *x *= *alpha;
+                    }
+                }
+                wht_rows(&mut reference, cols, RowKernel::Scalar).unwrap();
+                let mut fused = v.clone();
+                // SAFETY: all required AVX-512 features are detected above.
+                unsafe { avx512::deferred::transform(&mut fused, cols, Some(&scales)) };
+                assert_eq!(fused, reference, "paired transform log={log}");
+            }
+            // SAFETY: CPU features and complete eight-column groups checked above.
+            unsafe { avx512::deferred::transform(&mut v, cols, None) };
+            assert_eq!(v, expected, "log={log}");
         }
     }
 
@@ -1076,4 +1307,99 @@ mod tests {
             }
         }
     }
+}
+
+// Quasar has 256 logical rows. Each of the four 64-wide panels uses
+// the same low, middle and high butterflies as the current QAFold.
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn quasar_project(input: &[F], width: usize, r: &[F], z: &[F]) -> (Vec<F>, Vec<F>) {
+    avx512::deferred::quasar_project(input, width, r, z)
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn quasar_parity<H, C>(
+    input: &[F],
+    scales: &[F],
+    systematic: &mut [[u8; 32]],
+    parity_leaves: &mut [[u8; 32]],
+    hash: H,
+    combine: C,
+) -> Result<Vec<F>, Error>
+where
+    H: Fn(usize, &[F], &mut [[u8; 32]]) + Sync,
+    C: Fn([&[[u8; 32]]; 4], &mut [[u8; 32]]) + Sync,
+{
+    const LOW: usize = 512;
+    const PANEL: usize = 64;
+    const TILE: usize = LOW * PANEL;
+    let width = scales.len();
+    if !RowKernel::Avx512.supported()
+        || !std::is_x86_feature_detected!("avx512ifma")
+        || !width.is_power_of_two()
+        || !(1 << 12..=1 << 25).contains(&width)
+        || width.checked_mul(256) != Some(input.len())
+        || systematic.len() != width
+        || parity_leaves.len() != width
+    {
+        return Err(Error::EncodingError);
+    }
+    let stride = width * PANEL;
+    let mut parity = buffer_with_capacity::<F>(input.len());
+    let [a, b, c, d]: [_; 4] = parity.spare_capacity_mut()[..input.len()]
+        .chunks_exact_mut(stride)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    (
+        a.par_chunks_exact_mut(TILE),
+        b.par_chunks_exact_mut(TILE),
+        c.par_chunks_exact_mut(TILE),
+        d.par_chunks_exact_mut(TILE),
+        systematic.par_chunks_exact_mut(LOW),
+    )
+        .into_par_iter()
+        .enumerate()
+        .for_each(|(i, (a, b, c, d, out))| {
+            let mut partial = [[[0; 32]; LOW]; 4];
+            for (j, tile) in [a, b, c, d].into_iter().enumerate() {
+                let panel = &input[j * stride..(j + 1) * stride];
+                transpose_tile(panel, width, PANEL, i * LOW, tile);
+                // SAFETY: transpose_tile initialized this disjoint block in full.
+                let block =
+                    unsafe { std::slice::from_raw_parts_mut(tile.as_mut_ptr().cast::<F>(), TILE) };
+                hash(j, block, &mut partial[j]);
+                tiles::start(block);
+            }
+            combine(partial.each_ref().map(|x| x.as_slice()), out);
+        });
+    // SAFETY: every one of the four panels is tiled exactly. No references
+    // into the spare capacity survive the parallel join.
+    unsafe {
+        parity.set_len(input.len());
+    }
+    parity
+        .par_chunks_exact_mut(stride)
+        .for_each(|panel| tiles::quasar_middle(panel, scales));
+    let [a, b, c, d]: [_; 4] = parity
+        .chunks_exact_mut(stride)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    (
+        a.par_chunks_exact_mut(TILE),
+        b.par_chunks_exact_mut(TILE),
+        c.par_chunks_exact_mut(TILE),
+        d.par_chunks_exact_mut(TILE),
+        parity_leaves.par_chunks_exact_mut(LOW),
+    )
+        .into_par_iter()
+        .for_each(|(a, b, c, d, out)| {
+            let mut partial = [[[0; 32]; LOW]; 4];
+            for (j, block) in [a, b, c, d].into_iter().enumerate() {
+                tiles::start(block);
+                hash(j, block, &mut partial[j]);
+            }
+            combine(partial.each_ref().map(|x| x.as_slice()), out);
+        });
+    Ok(parity)
 }

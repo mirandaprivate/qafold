@@ -18,3 +18,8 @@
 /profile_output
 **/*~
 **/[#]*#
+
+/binary-qafold/upstream
+/binary-qafold/vendor
+.env
+.env.*

@@ -27,6 +27,9 @@ macro_rules! store_four {
     }};
 }
 
+#[path = "deferred.rs"]
+pub(super) mod deferred;
+
 /// Completes up to four high-to-low WHT dimensions entirely in ZMM registers.
 /// The caller owns `width` entries at `offset` in every one of the disjoint
 /// `lanes` lane slices, whose starting addresses are `lane_len` entries apart.

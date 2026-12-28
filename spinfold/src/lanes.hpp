@@ -1,5 +1,9 @@
 #pragma once
-#include "common.hpp"
+// Keep the reference benchmark unchanged. Reuse its field, BLAKE3, sampling
+// primitives, bit/point generator, independently evaluated claim and multiproof.
+#define main reference_pcs_main
+#include "spin_pcs.cpp"
+#undef main
 namespace {
 namespace spinfold {
 // Four independent polynomial-basis products. Reduce the high half using

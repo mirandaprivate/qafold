@@ -1,0 +1,611 @@
+--- a/brakefold/src/qafold/code/short.rs
++++ b/brakefold/src/qafold/code/short.rs
+@@ -1124,13 +1123,0 @@
+-        if self.has_systematic_first_block() && self.index() == 2 {
+-            if message.len() != self.message_len || output.len() != self.codeword_len()? {
+-                return Err(Error::EncodingError);
+-            }
+-            // H diag(1/K) H = I, also after scalar extension. Keep the
+-            // systematic half and transform only the parity half.
+-            let (first, parity) = output.split_at_mut(self.message_len);
+-            first.copy_from_slice(message);
+-            parity.copy_from_slice(message);
+-            projection_wht_in_place(parity)?;
+-            projection_scale_in_place::<B>(parity, &self.alphas[1]);
+-            return projection_wht_in_place(parity);
+-        }
+@@ -1198,44 +1184,0 @@
+-    }
+-
+-    /// Apply a sampled left vector without materializing both halves of a
+-    /// systematic rate-1/2 codeword. The left block contributes its weights
+-    /// directly. Only the parity block needs a pair of transforms.
+-    pub(crate) fn project_selected_rows(
+-        &self,
+-        selected: impl Iterator<Item = (usize, B::Extension)>,
+-    ) -> Result<Vec<B::Extension>, Error> {
+-        let n = self.message_len;
+-        let length = self.codeword_len()?;
+-        if self.has_systematic_first_block() && self.index() == 2
+-            && n >= PROJECTION_PARALLEL_MIN
+-            && selected.size_hint().1.is_some_and(|m| m <= n / 8)
+-            && std::env::var("QA_GENERATOR_PROJECTION_OPT").as_deref() != Ok("0")
+-        {
+-            #[cfg(feature = "parallel")]
+-            let mut parity: Vec<_> = (0..n).into_par_iter().map(|_| B::Extension::zero()).collect();
+-            #[cfg(not(feature = "parallel"))]
+-            let mut parity = vec![B::Extension::zero(); n];
+-            let mut systematic = Vec::new();
+-            for (index, weight) in selected {
+-                if index >= length {
+-                    return Err(Error::InvalidNumberOfVariables);
+-                }
+-                if index < n {
+-                    systematic.push((index, weight));
+-                } else {
+-                    parity[index - n] += weight;
+-                }
+-            }
+-            projection_wht_in_place(&mut parity)?;
+-            projection_scale_in_place::<B>(&mut parity, &self.alphas[1]);
+-            projection_wht_in_place(&mut parity)?;
+-            for (index, weight) in systematic {
+-                parity[index] += weight;
+-            }
+-            return Ok(parity);
+-        }
+-        let mut dense = vec![B::Extension::zero(); length];
+-        for (index, weight) in selected {
+-            *dense.get_mut(index).ok_or(Error::InvalidNumberOfVariables)? += weight;
+-        }
+-        self.generator_left_projection_extension(&dense)
+@@ -2057,14 +2000 @@
+-// Keep the original MSB-first order. Each worker forms complete contiguous
+-// rows of the outer product, reusing the low selector table from L1.
+-pub(crate) fn short_tensor_weights<F: ShortFieldElement>(point: &[F]) -> Vec<F> {
+-    #[cfg(feature = "parallel")]
+-    if point.len() >= 14 {
+-        let (high, low) = point.split_at(point.len() - 10);
+-        let high = short_tensor_weights(high);
+-        let low = short_tensor_weights(low);
+-        return (0..high.len() * low.len())
+-            .into_par_iter()
+-            .map(|i| high[i >> 10] * low[i & 1023])
+-            .collect();
+-    }
+-
++fn short_tensor_weights<F: ShortFieldElement>(point: &[F]) -> Vec<F> {
+@@ -2133,11 +2062,0 @@
+-        #[cfg(target_arch = "x86_64")]
+-        if std::any::TypeId::of::<F>() == std::any::TypeId::of::<Mersenne127>()
+-            && crate::qafold_row_major::RowKernel::Avx512.supported()
+-        {
+-            // SAFETY: the concrete field is exactly Mersenne127. Transfer the
+-            // exclusive borrow for this call without changing length or alignment.
+-            let values = unsafe {
+-                std::slice::from_raw_parts_mut(values.as_mut_ptr().cast::<Mersenne127>(), values.len())
+-            };
+-            return crate::qafold_row_major::wht_projection_512(values);
+-        }
+@@ -2545,28 +2463,0 @@
+-
+-    #[test]
+-    fn sparse_projection_accumulates_repeated_rows_in_both_blocks() {
+-        let n = 1 << 14;
+-        let code = ShortQaCode::<Mersenne127>::sample_systematic(n, 2, test_seed(270)).unwrap();
+-        let rows = [0, n - 1, 0, n, n + 1, 2 * n - 1, n + 1];
+-        let mut dense = vec![Mersenne127::from(0u64); 2 * n];
+-        let samples: Vec<_> = rows.into_iter().enumerate().map(|(i, r)| {
+-            let a = Mersenne127::from(i as u64 + 1);
+-            dense[r] += a;
+-            (r, a)
+-        }).collect();
+-        let got = code.project_selected_rows(samples.into_iter()).unwrap();
+-        assert_eq!(got, code.generator_left_projection_legacy(&dense).unwrap());
+-        assert!(code.project_selected_rows([(2 * n, Mersenne127::from(1u64))].into_iter()).is_err());
+-    }
+-
+-    #[test]
+-    fn blocked_tensor_weights_preserve_msb_first_order() {
+-        for log in [0, 13, 14, 15, 18] {
+-            let point: Vec<_> = (0..log).map(|i| Mersenne127::from((i + 3) as u64)).collect();
+-            let mut expected = vec![Mersenne127::from(1u64)];
+-            for x in &point {
+-                expected = expected.iter().flat_map(|&a| [a, a * x]).collect();
+-            }
+-            assert_eq!(short_tensor_weights(&point), expected);
+-        }
+-    }
+--- a/brakefold/src/qafold/encoding/avx512.rs
++++ b/brakefold/src/qafold/encoding/avx512.rs
+@@ -29,3 +28,0 @@
+-
+-#[path = "deferred.rs"]
+-pub(super) mod deferred;
+--- a/brakefold/src/qafold/pcs/decide/carry.rs
++++ b/brakefold/src/qafold/pcs/decide/carry.rs
+@@ -1021,3 +1021,5 @@
+-    let generator_left = target.project_selected_rows(
+-        selection.iter().zip(selection_left.iter().copied()),
+-    )?;
++    let mut sparse_left = vec![B::Extension::zero(); n_encoded_rows];
++    for (row, weight) in selection.iter().zip(&selection_left) {
++        sparse_left[row] += *weight;
++    }
++    let generator_left = target.generator_left_projection_extension(&sparse_left)?;
+--- a/brakefold/src/qafold/pcs/decide/reduction.rs
++++ b/brakefold/src/qafold/pcs/decide/reduction.rs
+@@ -257,16 +257,2 @@
+-        // Reuse the first claim's storage. Its weights are no longer needed
+-        // separately after the column fold.
+-        let mut pairs = row_weights.into_iter().zip(self.terms);
+-        let Some((mut values, first)) = pairs.next() else {
+-            return vec![E::zero(); rows];
+-        };
+-        debug_assert_eq!(values.len(), rows);
+-        let first_scale = first.scale * first.col_weights[0];
+-        #[cfg(feature = "parallel")]
+-        values.par_iter_mut().with_min_len(ROW_PARALLEL_THRESHOLD)
+-            .for_each(|value| *value *= first_scale);
+-        #[cfg(not(feature = "parallel"))]
+-        for value in &mut values {
+-            *value *= first_scale;
+-        }
+-        for (row_weights, term) in pairs {
++        let mut values = vec![E::zero(); rows];
++        for (row_weights, term) in row_weights.into_iter().zip(self.terms) {
+@@ -548,3 +533,0 @@
+-    #[cfg(feature = "parallel")]
+-    let mut left: Vec<_> = folded_vector.par_iter().copied().collect();
+-    #[cfg(not(feature = "parallel"))]
+--- a/brakefold/src/qafold/pcs/opening.rs
++++ b/brakefold/src/qafold/pcs/opening.rs
+@@ -102,3 +101,0 @@
+-    // When present, this is the original column-major message and
+-    // encoded_entries contains only the row-major parity half.
+-    systematic_columns: Option<Vec<B>>,
+@@ -484 +480,0 @@
+-                systematic_columns: None,
+@@ -545 +541 @@
+-            || !cache.valid_top(top_rows, top_cols)
++            || cache.encoded_entries.len() != cache.n_ext_rows * top_cols
+@@ -552 +548,8 @@
+-        let opening_vector = cache.project_systematic(top_rows, top_cols, &row_weights, true)?;
++        let opening_vector = base_systematic_row_projection_with_layout::<B>(
++            &cache.encoded_entries,
++            cache.n_ext_rows,
++            top_rows,
++            top_cols,
++            &row_weights,
++            cache.row_major,
++        )?;
+@@ -925,13 +928,4 @@
+-            let parents = if children.len() >= 2 * batch_hash::LANES
+-                && blake3::platform::Platform::detect().simd_degree() >= 4
+-            {
+-                // Levels are powers of two, so every batch is complete.
+-                let batches = children.par_chunks_exact(2 * batch_hash::LANES);
+-                let mut digests = crate::qafold_row_major::buffer_with_capacity(batches.len());
+-                batches.map(batch_hash::parents).collect_into_vec(&mut digests);
+-                digests.into_flattened()
+-            } else {
+-                children.par_chunks_exact(2)
+-                    .map(|pair| hash_inner(&pair[0], &pair[1]))
+-                    .collect::<Vec<_>>()
+-            };
++            let parents = children
++                .par_chunks_exact(2)
++                .map(|pair| hash_inner(&pair[0], &pair[1]))
++                .collect::<Vec<_>>();
+@@ -1092 +1086 @@
+-        || !cache.valid_top(n_rows, n_cols)
++        || cache.encoded_entries.len() != cache.n_ext_rows * n_cols
+@@ -1108 +1102,8 @@
+-    let folded = cache.project_systematic(n_rows, n_cols, &freivalds, false)?;
++    let folded = base_systematic_fold_with_layout::<B>(
++        &cache.encoded_entries,
++        cache.n_ext_rows,
++        n_rows,
++        n_cols,
++        &freivalds,
++        cache.row_major,
++    )?;
+@@ -1133 +1133,0 @@
+-    let mut cache = cache;
+@@ -1135 +1134,0 @@
+-        cache.prepare_all_rows();
+@@ -1182 +1181,7 @@
+-                        row: cache.read_top_row(row),
++                        row: base_encoded_row_with_layout(
++                            &cache.encoded_entries,
++                            cache.n_ext_rows,
++                            n_cols,
++                            row,
++                            cache.row_major,
++                        ),
+@@ -1195 +1200,7 @@
+-                        row: cache.read_top_row(row),
++                        row: base_encoded_row_with_layout(
++                            &cache.encoded_entries,
++                            cache.n_ext_rows,
++                            n_cols,
++                            row,
++                            cache.row_major,
++                        ),
+@@ -1220 +1231 @@
+-        (unused_entries, cache.systematic_columns, cache.tree),
++        (unused_entries, cache.tree),
+@@ -1495,3 +1506,11 @@
+-    let mut combined_left = code.project_selected_rows(
+-        selected_rows.iter().zip(selection_weights.iter().copied()),
+-    )?;
++    let mut pi_left = vec![B::Extension::zero(); n_ext_rows];
++    for (row, &weight) in selected_rows.iter().zip(&selection_weights) {
++        let target = pi_left
++            .get_mut(row)
++            .ok_or(Error::InvalidNumberOfVariables)?;
++        *target += weight;
++    }
++    let mut combined_left = code.generator_left_projection_extension(&pi_left)?;
++    // Generator LiteBullet below retains the sparse query list instead of this
++    // dense zero-padded vector. Its proof messages are exactly the same.
++    drop(pi_left);
+@@ -2378,8 +2397,4 @@
+-    emit_frame(label, bytes, |part| { hasher.update(part); });
+-}
+-
+-fn emit_frame(label: &[u8], bytes: &[u8], mut write: impl FnMut(&[u8])) {
+-    write(&(label.len() as u64).to_le_bytes());
+-    write(label);
+-    write(&(bytes.len() as u64).to_le_bytes());
+-    write(bytes);
++    hasher.update(&(label.len() as u64).to_le_bytes());
++    hasher.update(label);
++    hasher.update(&(bytes.len() as u64).to_le_bytes());
++    hasher.update(bytes);
+@@ -2748,7 +2762,0 @@
+-    #[cfg(feature = "parallel")]
+-    if n_cols == 64 && B::CANONICAL_BYTES == 16 && leaves.len() >= batch_hash::LANES
+-        && leaves.len() % batch_hash::LANES == 0
+-        && blake3::platform::Platform::detect().simd_degree() >= 4
+-    {
+-        return batch_hash::base_rows(row_major, leaves);
+-    }
+@@ -3047 +3055,11 @@
+-    crate::qafold_short::short_tensor_weights(point)
++    let mut weights = vec![E::one()];
++    for challenge in point {
++        let old_len = weights.len();
++        let mut next = Vec::with_capacity(old_len * 2);
++        for weight in weights {
++            next.push(weight);
++            next.push(weight * *challenge);
++        }
++        weights = next;
++    }
++    weights
+@@ -4196,4 +4213,0 @@
+-#[cfg(feature = "parallel")]
+-#[path = "batch_hash.rs"]
+-mod batch_hash;
+-
+--- a/brakefold/src/qafold/pcs/row_commit.rs
++++ b/brakefold/src/qafold/pcs/row_commit.rs
+@@ -1,3 +1 @@
+-//! Top codeword storage. A systematic M127 commitment can retain the input
+-//! columns and store just the parity rows in the new allocation. Recursive
+-//! extension caches and the public row order are unchanged.
++//! Top-codeword row layout; recursive extension caches keep their existing layout.
+@@ -34,7 +32 @@
+-    // First-touch full-size digest storage across the workers rather than
+-    // zeroing a GiB of leaves serially on the calling thread.
+-    let mut leaves = crate::qafold_row_major::buffer_with_capacity(n_ext_rows);
+-    (0..n_ext_rows)
+-        .into_par_iter()
+-        .map(|_| [0u8; DIGEST_BYTES])
+-        .collect_into_vec(&mut leaves);
++    let mut leaves = vec![[0u8; DIGEST_BYTES]; n_ext_rows];
+@@ -42,6 +34 @@
+-    #[cfg(target_arch = "x86_64")]
+-    let split = crate::qafold_row_major::can_keep_columns(code, n_cols, kernel)
+-        && std::env::var("QA_COMMIT_LAYOUT").as_deref() != Ok("rows");
+-    #[cfg(not(target_arch = "x86_64"))]
+-    let split = false;
+-    let (encoded_entries, systematic_columns) = {
++    let encoded_entries = {
+@@ -49,3 +36,3 @@
+-        let write = |first_row, rows: &[Mersenne127]| {
+-            // SAFETY: both encoders publish each final row exactly once,
+-            // in disjoint ranges, and join the callbacks before returning.
++        encode_columns_to_rows_consumed_with(code, witness, n_cols, kernel, |first_row, rows| {
++            // SAFETY: the encoder supplies disjoint final row ranges, exactly once,
++            // and joins every callback before returning. The writer checks bounds.
+@@ -53,13 +40 @@
+-        };
+-        let encode = || -> Result<_, Error> {
+-            #[cfg(target_arch = "x86_64")]
+-            if split {
+-                let parity = crate::qafold_row_major::encode_parity_with(
+-                    code, &witness, n_cols, kernel, write,
+-                )?;
+-                return Ok((parity, Some(witness)));
+-            }
+-            let full = encode_columns_to_rows_consumed_with(code, witness, n_cols, kernel, write)?;
+-            Ok((full, None::<Vec<Mersenne127>>))
+-        };
+-        encode()?
++        })?
+@@ -71,6 +46,3 @@
+-    let restore = |v: Vec<Mersenne127>| {
+-        (Box::new(v) as Box<dyn Any>).downcast::<Vec<B>>()
+-            .map(|values| *values).map_err(|_| Error::EncodingError)
+-    };
+-    let encoded_entries = restore(encoded_entries)?;
+-    let systematic_columns = systematic_columns.map(restore).transpose()?;
++    let encoded_entries = *(Box::new(encoded_entries) as Box<dyn Any>)
++        .downcast::<Vec<B>>()
++        .map_err(|_| Error::EncodingError)?;
+@@ -78 +49,0 @@
+-        let layout = if split { "systematic_columns_parity_rows" } else { "rows" };
+@@ -80 +51 @@
+-            "[qa-commit] layout={layout} kernel={kernel:?} encoding_and_leaves={:.6}s tree_top={:.6}s",
++            "[qa-commit] layout=rows kernel={kernel:?} encoding_leaves_and_input_drop={:.6}s tree_top={:.6}s",
+@@ -88 +58,0 @@
+-            systematic_columns,
+@@ -197,127 +166,0 @@
+-#[cfg(all(feature = "parallel", target_arch = "x86_64"))]
+-fn project_wide<B: ShortBaseField>(
+-    entries: &[B], weights: &[B::Extension], cols: usize, column_sum: bool,
+-    columns: bool,
+-) -> Option<Vec<B::Extension>> {
+-    use std::any::{Any, TypeId};
+-    use crate::qafold_short::Mersenne127;
+-    if cols != 64 || entries.len() < 4096
+-        || TypeId::of::<B>() != TypeId::of::<Mersenne127>()
+-        || TypeId::of::<B::Extension>() != TypeId::of::<Mersenne127>()
+-        || !crate::qafold_row_major::RowKernel::Avx512.supported()
+-        || !std::is_x86_feature_detected!("avx512ifma")
+-    {
+-        return None;
+-    }
+-    // SAFETY: both element types are exactly the same as Mersenne127.
+-    let input = unsafe { std::slice::from_raw_parts(entries.as_ptr().cast(), entries.len()) };
+-    let w = unsafe { std::slice::from_raw_parts(weights.as_ptr().cast(), weights.len()) };
+-    let out = if columns {
+-        crate::qafold_row_major::project_columns(input, w, column_sum)
+-    } else {
+-        crate::qafold_row_major::project_rows(input, w, column_sum)
+-    };
+-    Some(*(Box::new(out) as Box<dyn Any>).downcast::<Vec<B::Extension>>().unwrap())
+-}
+-
+-impl<B: ShortBaseField> ShortQaFoldCommitmentCache<B> {
+-    pub(super) fn valid_top(&self, rows: usize, cols: usize) -> bool {
+-        if let Some(input) = &self.systematic_columns {
+-            self.row_major
+-                && self.n_cols == cols
+-                && cols == 64
+-                && rows >= 4096
+-                && rows.is_power_of_two()
+-                && rows.checked_mul(2) == Some(self.n_ext_rows)
+-                && rows.checked_mul(cols) == Some(input.len())
+-                && self.encoded_entries.len() == input.len()
+-        } else {
+-            self.n_ext_rows.checked_mul(cols) == Some(self.encoded_entries.len())
+-        }
+-    }
+-
+-    // Only the systematic block participates in the first two projections.
+-    pub(super) fn project_systematic(
+-        &self,
+-        rows: usize,
+-        cols: usize,
+-        weights: &[B::Extension],
+-        column_sum: bool,
+-    ) -> Result<Vec<B::Extension>, Error> {
+-        if weights.len() != if column_sum { rows } else { cols } {
+-            return Err(Error::EncodingError);
+-        }
+-        #[cfg(all(feature = "parallel", target_arch = "x86_64"))]
+-        if let Some(input) = &self.systematic_columns {
+-            return project_wide::<B>(input, weights, cols, column_sum, true)
+-                .ok_or(Error::EncodingError);
+-        }
+-        if column_sum {
+-            base_systematic_row_projection_with_layout::<B>(
+-                &self.encoded_entries,
+-                self.n_ext_rows,
+-                rows,
+-                cols,
+-                weights,
+-                self.row_major,
+-            )
+-        } else {
+-            base_systematic_fold_with_layout::<B>(
+-                &self.encoded_entries,
+-                self.n_ext_rows,
+-                rows,
+-                cols,
+-                weights,
+-                self.row_major,
+-            )
+-        }
+-    }
+-
+-    pub(super) fn read_top_row(&self, row: usize) -> Vec<B> {
+-        if let Some(input) = &self.systematic_columns {
+-            let rows = self.n_ext_rows / 2;
+-            if row < rows {
+-                base_encoded_row(input, rows, self.n_cols, row)
+-            } else {
+-                let i = (row - rows) * self.n_cols;
+-                self.encoded_entries[i..i + self.n_cols].to_vec()
+-            }
+-        } else {
+-            base_encoded_row_with_layout(
+-                &self.encoded_entries,
+-                self.n_ext_rows,
+-                self.n_cols,
+-                row,
+-                self.row_major,
+-            )
+-        }
+-    }
+-
+-    // An all-rows proof must send column-major codewords. Reconstitute the
+-    // same layout used by the original column path only for that wire format.
+-    pub(super) fn prepare_all_rows(&mut self) {
+-        if let Some(input) = self.systematic_columns.take() {
+-            let rows = self.n_ext_rows / 2;
+-            let cols = self.n_cols;
+-            let entry = |i: usize| {
+-                let col = i / self.n_ext_rows;
+-                let row = i % self.n_ext_rows;
+-                if row < rows {
+-                    input[col * rows + row]
+-                } else {
+-                    self.encoded_entries[(row - rows) * cols + col]
+-                }
+-            };
+-            #[cfg(feature = "parallel")]
+-            let all = (0..self.n_ext_rows * cols)
+-                .into_par_iter()
+-                .map(entry)
+-                .collect();
+-            #[cfg(not(feature = "parallel"))]
+-            let all = (0..self.n_ext_rows * cols).map(entry).collect();
+-            self.encoded_entries = all;
+-            self.row_major = false;
+-        }
+-    }
+-}
+-
+@@ -347,7 +190 @@
+-    let result = {
+-        #[cfg(target_arch = "x86_64")]
+-        let wide = project_wide::<B>(systematic, weights, n_cols, false, false);
+-        #[cfg(not(target_arch = "x86_64"))]
+-        let wide: Option<Vec<B::Extension>> = None;
+-        wide.unwrap_or_else(|| systematic.par_chunks(n_cols).map(|row| mixed_row_dot::<B>(row, weights)).collect())
+-    };
++    let result = systematic.par_chunks(n_cols).map(|row| mixed_row_dot::<B>(row, weights)).collect();
+@@ -383,4 +219,0 @@
+-        #[cfg(target_arch = "x86_64")]
+-        if let Some(wide) = project_wide::<B>(systematic, weights, n_cols, true, false) {
+-            return Ok(wide);
+-        }
+@@ -458,80 +290,0 @@
+-    fn split_cache_preserves_row_and_wire_order() {
+-        const R: usize = 4096;
+-        const C: usize = 64;
+-        let value = |r: usize, c: usize| F::from_u64((r * C + c + 1) as u64);
+-        let input = (0..R * C).map(|i| value(i % R, i / R)).collect();
+-        let parity = (0..R * C).map(|i| value(R + i / C, i % C)).collect();
+-        let mut cache = ShortQaFoldCommitmentCache::<F> {
+-            systematic_columns: Some(input),
+-            encoded_entries: parity,
+-            n_cols: C,
+-            n_ext_rows: 2 * R,
+-            row_major: true,
+-            tree: Blake3MerkleTree { levels: Vec::new() },
+-        };
+-        assert!(cache.valid_top(R, C));
+-        assert!(!cache.valid_top(R / 2, C));
+-        assert!(!cache.valid_top(R, C / 2));
+-        assert!(cache.project_systematic(R, C, &[], true).is_err());
+-        for r in [0, 1, R - 1, R, 2 * R - 1] {
+-            assert_eq!(
+-                cache.read_top_row(r),
+-                (0..C).map(|c| value(r, c)).collect::<Vec<_>>()
+-            );
+-        }
+-        cache.prepare_all_rows();
+-        assert!(cache.systematic_columns.is_none() && !cache.row_major);
+-        assert!(cache.valid_top(R, C));
+-        assert_eq!(cache.encoded_entries.len(), 2 * R * C);
+-        for (i, &x) in cache.encoded_entries.iter().enumerate() {
+-            assert_eq!(x, value(i % (2 * R), i / (2 * R)));
+-        }
+-    }
+-
+-    #[test]
+-    #[cfg(target_arch = "x86_64")]
+-    fn column_projections_match_scalar_across_chunks() {
+-        if !crate::qafold_row_major::RowKernel::Avx512.supported()
+-            || !std::is_x86_feature_detected!("avx512ifma")
+-        {
+-            return;
+-        }
+-        use ark_std::rand::RngCore;
+-        const R: usize = 8192;
+-        const C: usize = 64;
+-        let mut rng = StdRng::seed_from_u64(0x626c6f636b);
+-        let p = <F as ShortBaseField>::MODULUS;
+-        let mut field = |i: usize| {
+-            let x = match i % 11 {
+-                0 => 0,
+-                1 => 1,
+-                2 => p - 1,
+-                3 => p - 2,
+-                4 => 1 << 63,
+-                5 => 1 << 126,
+-                _ => (rng.next_u64() as u128 | ((rng.next_u64() as u128) << 64)) % p,
+-            };
+-            F::from_canonical_u128_checked(x).unwrap()
+-        };
+-        let mut data: Vec<_> = (0..R * C).map(&mut field).collect();
+-        let mut left: Vec<_> = (0..R).map(&mut field).collect();
+-        let right: Vec<_> = (0..C).map(&mut field).collect();
+-        // Maximal limbs across all 512 terms in each lane of the first tile.
+-        let high = F::from_canonical_u128_checked(p - 1).unwrap();
+-        data[..4096].fill(high);
+-        left[..4096].fill(high);
+-        let a = project_wide::<F>(&data, &left, C, true, true).unwrap();
+-        let b = project_wide::<F>(&data, &right, C, false, true).unwrap();
+-        let mut sums = vec![F::zero(); R];
+-        for (c, column) in data.chunks_exact(R).enumerate() {
+-            let mut dot = F::zero();
+-            for (r, &x) in column.iter().enumerate() {
+-                dot += x * left[r];
+-                sums[r] += x * right[c];
+-            }
+-            assert_eq!(a[c], dot);
+-        }
+-        assert_eq!(b, sums);
+-    }
+-
+-    #[test]
+@@ -556,31 +308,0 @@
+-    }
+-
+-    #[test]
+-    fn wide_projections_match_scalar_across_accumulator_boundaries() {
+-        use ark_std::rand::RngCore;
+-        let mut rng = StdRng::seed_from_u64(0x127_1f4a);
+-        let p = <F as ShortBaseField>::MODULUS;
+-        let mut sample = |i: usize| {
+-            let x = match i % 9 {
+-                0 => 0,
+-                1 => 1,
+-                2 => p - 1,
+-                3 => p - 2,
+-                _ => (rng.next_u64() as u128 | ((rng.next_u64() as u128) << 64)) % p,
+-            };
+-            F::from_canonical_u128_checked(x).unwrap()
+-        };
+-        let rows = 1025;
+-        let matrix: Vec<_> = (0..rows * 64).map(&mut sample).collect();
+-        let l: Vec<_> = (0..rows).map(&mut sample).collect();
+-        let r: Vec<_> = (0..64).map(&mut sample).collect();
+-        let cols = base_systematic_row_projection_with_layout::<F>(
+-            &matrix, rows, rows, 64, &l, true,
+-        ).unwrap();
+-        let dots = base_systematic_fold_with_layout::<F>(&matrix, rows, rows, 64, &r, true).unwrap();
+-        let mut expected = vec![F::zero(); 64];
+-        for (i, row) in matrix.chunks_exact(64).enumerate() {
+-            for (dst, &x) in expected.iter_mut().zip(row) { *dst += l[i] * x; }
+-            assert_eq!(dots[i], mixed_row_dot::<F>(row, &r));
+-        }
+-        assert_eq!(cols, expected);
+@@ -611 +332,0 @@
+-            systematic_columns: None,

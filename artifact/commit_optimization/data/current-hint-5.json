@@ -1,0 +1,245 @@
+{
+  "tag": "current-hint-5",
+  "argv": [
+    "bin/current"
+  ],
+  "env": {
+    "RAYON_NUM_THREADS": "32",
+    "OMP_NUM_THREADS": "32",
+    "OMP_DYNAMIC": "FALSE",
+    "LC_ALL": "C",
+    "OMP_WAIT_POLICY": "PASSIVE",
+    "LOG_MAX_SIZE": "30",
+    "LOG_MIN_SIZE": "30",
+    "LOG_STEP": "1",
+    "LOG_WITNESS": "30",
+    "QAFOLD_COLUMNS": "64",
+    "QAFOLD_INDEX": "2",
+    "QAFOLD_RECURSIVE_INDEX": "2",
+    "QAFOLD_SHORT_VERIFY_BATCH_SIZE": "1",
+    "QAFOLD_SHORT_VERIFY_SAMPLES": "1",
+    "QAFOLD_SHORT_VERIFY_WARMUPS": "0",
+    "SHORT_FIELD": "mersenne127",
+    "SHORT_SECURITY_BITS": "100",
+    "SHORT_WITNESS": "random",
+    "QA_INPUT_HUGEPAGES": "1"
+  },
+  "started": "2026-12-27T14:09:24.233034+00:00",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "cores": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      0,
+      3
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      5
+    ],
+    [
+      0,
+      6
+    ],
+    [
+      0,
+      7
+    ],
+    [
+      0,
+      8
+    ],
+    [
+      0,
+      9
+    ],
+    [
+      0,
+      10
+    ],
+    [
+      0,
+      11
+    ],
+    [
+      0,
+      12
+    ],
+    [
+      0,
+      13
+    ],
+    [
+      0,
+      14
+    ],
+    [
+      0,
+      15
+    ],
+    [
+      1,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      3
+    ],
+    [
+      1,
+      4
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      1,
+      6
+    ],
+    [
+      1,
+      7
+    ],
+    [
+      1,
+      8
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      1,
+      10
+    ],
+    [
+      1,
+      11
+    ],
+    [
+      1,
+      12
+    ],
+    [
+      1,
+      13
+    ],
+    [
+      1,
+      14
+    ],
+    [
+      1,
+      15
+    ]
+  ],
+  "cpu_observer": 16,
+  "max_mib_before": 373307,
+  "binary_sha256": "bfcc0089140ca412b1108b237d60726a74cde080999ceee14bca69675893aaa2",
+  "hz": 100,
+  "limit_address_space_gib": 144.0,
+  "sample_interval_s": 0.25,
+  "exit": 0,
+  "ended": "2026-12-27T14:09:45.653802+00:00",
+  "wall_s": 21.20935119711794,
+  "user_s": 145.42418100000032,
+  "system_s": 30.91903699999989,
+  "interleaved": true,
+  "masks": [
+    [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+    ]
+  ],
+  "peak_tasks": 33,
+  "peak_active": 33,
+  "sampled_peak_kib": 38548812,
+  "log_sha256": "c826e7e86f218cb9cf0ecf0bd533f9a961d7e70a57c081d9a3a51a5eba527d27",
+  "cpu_sha256": "a9efbf0e33d5b37e30fa8e05fe3cf1dbe5b20807c087532d27463b9ad52c653e"
+}

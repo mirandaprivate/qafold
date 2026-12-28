@@ -5,8 +5,6 @@
   "Gust/Cargo.toml": "ad2f3db5b53b8130852f7490bb479b46eb4193e80e26e3125da45fbfe271e818",
   "ReedWeave/Cargo.lock": "cf7ce08afd36a3023e1d2eb0954db6313876e7f142ff352daada9176b37dcc38",
   "ReedWeave/Cargo.toml": "16d4d432f71d912534c517124ccf17cd1617e63e317ceeb95acf6ef6d355880b",
-  "binary/Castor/Cargo.lock": "2ed931be922b04bc88746188f05dc4f3693780663a06abc7e0911c2b96360aca",
-  "binary/Castor/Cargo.toml": "635d103c01b7f61afd670a26eb3b80b6ebc19dc1c9ca51a0f9c241e96ab04e20",
   "binary/binary-hyperfold/Cargo.lock": "5392b02dad05f902702ed2aafd80ff8f70554fa7f2048482eae0b05fd451e1a9",
   "binary/binary-hyperfold/Cargo.toml": "3b03201d4fceaed25767effebdb25eee61c515ce7a1e21a7d9620475ecf1f328",
   "binary/binius2/Cargo.lock": "59ab5bd68c53e8b423b0f89f70458608fb4e6f64c39a80c5a846e5d1cb3cb7db",

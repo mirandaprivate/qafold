@@ -40,14 +40,6 @@ def adapt():
                             rayon::current_num_threads(), std::mem::size_of_val(&message[..]),
                             cm.size_in_bytes(), bincode::serialized_size(&cm).unwrap());""",1)
     save(f,original,s)
-    f=base/'Castor/src/bin/bench_pcs.rs'
-    original=f.read_text()
-    marker='let input = [witness.len(), witness.len() * W::NUM_BYTES];'
-    assert original.count(marker)==1
-    s=original.replace(marker,marker+"""
-    assert_eq!(input[1], 1usize << 34);
-    println!("CASTOR16,{},{}", input[0], input[1]);""")
-    save(f,original,s)
     (base/'adapters.json').write_text(json.dumps(changes,indent=2,sort_keys=True)+'\n')
 
 if __name__=='__main__':adapt()

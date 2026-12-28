@@ -19,17 +19,12 @@ different statement, modified proof messages and invalid wire lengths.
 cargo bench
 ```
 
-Use `cargo bench -- full` for the paper's 16 GiB input. Each full-size
-command verifies one trial and checks for at least 110 GiB available RAM.
-
-| Command | Input | What it checks |
-|:--|:--|:--|
-| `cargo bench -- full` | 2³⁷ bits | SPINFold at K = 2²³ with 32 parallel stripes |
-| `cargo bench -- direct` | 2³⁷ bits | Same first commitment, linear generator verifier |
-| `cargo bench -- k24` | 2³⁷ bits | K = 2²⁴ with 16 parallel stripes |
-| `cargo bench -- matched` | 2³⁷ bits | K = 2¹⁸, same first commitment as Turbo SPIN-Brakedown |
-| `cargo bench -- matched-check` | 2³² bits | Compare all encoded bytes and tree nodes, then test the opening. Allow 5 GiB free. |
-| `cargo bench -- generator` | 24 cases | Independent tests of the local, routing and state maps |
+Use `cargo bench -- generator` for 24 independent generator checks.
+Use `cargo bench -- full` for a 2³⁷-bit opening with K = 2²².
+The full command verifies one trial against the paper record and
+checks for at least 110 GiB of available RAM. The
+[32-core suite](../artifact/aligned_baselines/README.md) measures all
+six trials alongside Turbo and IMT.
 
 From the repository root the small command is
 `cargo bench --locked --manifest-path spinfold/Cargo.toml`.
@@ -74,38 +69,75 @@ belong to GF(2¹²⁸). All codes use rate 1/2 and direct interleaving.
 
 | Level | Message length | Witness columns | Additional public bit columns |
 |--:|--:|:--|--:|
-| 0 | 2²³ | 16,384 binary | 0 |
-| 1 | 2¹⁸ | 32 extension-field | 1,536 |
+| 0 | 2²² | 32,768 binary | 0 |
+| 1 | 2¹⁸ | 16 extension-field | 1,024 |
 | 2 | 2¹⁴ | 16 extension-field | 1,024 |
 
 K counts input symbols in one column. Each column encodes to 2K
-symbols. For a fixed 2³⁷-bit input, K = 2²³ gives 2¹⁴ columns and
-2²⁴ encoded rows of 2 KiB each. One call processes 512 columns. This
-gives 32 independent calls, one per worker. The K = 2²⁴ control has
-half as many calls and twice as many rows of 1 KiB each. Both encode
-32 GiB. The first-level table and the later reductions also change,
-so this comparison measures the combined effect of changing K.
+symbols. For a fixed 2³⁷-bit input, K = 2²² gives 2¹⁵ columns and
+2²³ encoded rows of 4 KiB each. One call processes 512 columns. This
+gives 64 calls, two per worker on 32 cores. K = 2²⁴ gives 8,192
+columns, 2²⁵ leaves of 1 KiB and the same 32 GiB of encoded data.
+Changing K also changes the next witness and the auxiliary tables.
 
 The generator factors as G = D Π B. In the state update on blocks of
 64 coordinates let P₀ = I, Pᵢ₊₁ = Mᵢ Pᵢ and Qᵢ = Pᵢ₊₁⁻¹. Block (i,j) of
 D equals I for i = j, A Pᵢ Qⱼ Aᵀ for j < i, and zero for j > i. State
 continues across regions. A generator claim reduces to four linear
-queries on public tables for B, the packet addresses, P and Q. The
-first reduction combines five disjoint address-bit pairs and the
-second combines eight. Their routing sumchecks have degrees 18 and 10.
+queries on public tables for B, the packet addresses, P and Q. At K = 2²² the
+first reduction combines ten disjoint address-bit pairs and the
+second combines eight. Their routing sumchecks have degrees 12 and 10.
 The queries share the next witness opening. The verifier holds the
 public setup roots and encodes only the final 2¹⁴-element message.
 The linear control recomputes both earlier generator evaluations and
 skips both auxiliary commitments.
 
-The public seeds 17 and 41 make the experiment deterministic. Derive
-the table roots independently of the prover. The prototype uses the
-resulting roots in a separate verifier state. This is research code.
-The [finite-length bound](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/turbo_spin.tex#L42-L77)
-covers 2²⁴, 2¹⁸ and 2¹⁴ under the ideal setup distribution. The
-published list omits 2²³. At that length we assume relative distance
-above 0.1 and set `listed_lengths=false`. Even a listed length gives
-an ensemble bound only. No timing run certifies an individual seed.
+### Using 32 workers at K = 2²⁴
+
+The input arrives in 512-column groups. Each of the 16 groups splits
+into two groups of 256. A single pass writes consecutive 256-bit
+records for the public SPIN encoder. Each worker encodes one group
+with a private workspace. The two halves use the same generator.
+They meet again in the leaf hash buffer and in sampled rows. Open
+reads the packed input directly for both projections. The prover
+owns the input and reuses its original allocation for half the output,
+so the split needs no extra 16 GiB copy of the witness in memory.
+
+The log records `encode_stripes` calls of `encode_width_bits` columns.
+`encode_workers` counts threads that completed at least one call.
+`pack_input_s` is part of `encode_s` and Commit. Subtract it from
+`encode_s` to get the SPIN calls and associated synchronization time.
+The [layout experiment](../paper_results_ccs/spinfold_runs.py) also
+measures 16 groups of 512 columns in the same 32-worker pool.
+[The comparison](../paper_results_ccs/spinfold_layout.py) checks all
+encoded bytes, tree nodes and projections for both widths.
+
+## Distance and sampling
+
+The [finite Turbo SPIN theorem](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/turbo_spin.tex#L42-L77)
+covers the main schedule and both controls. We use the full
+[PacketRs8T64 encoder](https://github.com/ladnir/spin_codes/blob/bac3385df939a3fc2842229c6993d1c80c24c6b9/spin/RS8.md#L102-L124)
+with the 22-bit state map. The driver rejects message lengths outside
+the seven [published endpoints](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/lean/ladder_plans/README.md).
+The table uses the paper's conservative two-decimal setup margins.
+
+| Use | Message bits K | Codeword bits 2K | Minimum distance bound | Setup margin λ |
+|:--|--:|--:|--:|--:|
+| Main first level | 2²² | 8,388,608 | 838,861 | 56.36 |
+| Second level and SPIN-Brakedown | 2¹⁸ | 524,288 | 52,429 | 60.36 |
+| Terminal level | 2¹⁴ | 32,768 | 3,277 | 64.25 |
+| Alternate first level | 2²⁴ | 33,554,432 | 3,355,444 | 54.36 |
+
+Under ideal random setup at each listed length, the probability that
+the minimum distance falls below the stated bound is less than 2^(−λ).
+Outside that event the relative distance exceeds 0.1. The main schedule
+has a combined failure bound below 2^(−56.26) by a union bound.
+For the schedule starting at 2²⁴ the same calculation gives a bound
+below 2^(−54.33), independent of the input packing width.
+The experiment fixes seeds 17 and 41 for reproducibility. The theorem
+does not certify an individual seeded code. Derive the table roots
+independently of the prover. The verifier holds these roots separately.
+
 Each level samples 2,045 distinct rows. Conditional on disagreement
 on at least a 0.03333 fraction of rows, the probability of missing
 all differences is at most (1 − 0.03333)²⁰⁴⁵ < 2⁻¹⁰⁰. This per-level
@@ -113,14 +145,11 @@ bound excludes setup failure, the other algebraic checks and Fiat–Shamir.
 
 ## Reading the results
 
-[Results and controls](../paper_results_ccs/generated/spinfold-results.md)
-give three measured trials per variant after one warmup. We rotate
-the two K = 2²³ paths and the K = 2²⁴ control under the same
-32-physical-core affinity mask and interleaved memory policy. The two
-K = 2²³ paths have identical initial commitments and evaluations.
-A separate experiment alternates SPINFold and Turbo SPIN-Brakedown
-at K = 2¹⁸ and checks equal commitments for every seed. See the [experiment guide](../paper_results_ccs/README.md)
-for replay and remeasurement.
+[Main results](../artifact/aligned_baselines/RESULTS.md) report six trials
+after a warmup. The [layout and generator controls](../paper_results_ccs/generated/spinfold-summary.csv)
+use three timed trials each. They compare the recursive and linear
+verifiers at K = 2²² and the two packing widths at K = 2²⁴.
+See the [experiment guide](../paper_results_ccs/README.md) for replay.
 
 Prover time is Commit plus Open, including wire serialization. The proof
 contains all subsequent commitments, projections, sampled rows, Merkle
@@ -133,6 +162,6 @@ The `with_claim_s` column adds evaluation before aggregation.
 
 The [diagnostics](../paper_results_ccs/diagnostics/spinfold) exercise
 correctness only. Generator checks cover even exponents from 14
-through 24 and the main exponent 23 across the local and server tests. They compare the forward and
+through 24 across the local and server tests. They compare the forward and
 transposed maps, prefix recurrence, sparse selector, generator MLE and
 final table claims. These timings are excluded from the paper.

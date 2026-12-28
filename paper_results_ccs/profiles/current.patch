@@ -1,0 +1,182 @@
+--- a/brakefold/Cargo.toml
++++ b/brakefold/Cargo.toml
+@@ -15,10 +14,0 @@
+-name = "experiment_brake"
+-path = "bench/experiment_brake.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_ligero_qa"
+-path = "bench/experiment_ligero_qa.rs"
+-harness = false
+-
+-[[bench]]
+@@ -27,15 +16,0 @@
+-harness = false
+-
+-[[bench]]
+-name = "experiment_quasar"
+-path = "bench/experiment_quasar.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_tensorswitch"
+-path = "bench/experiment_tensorswitch.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_facs"
+-path = "bench/experiment_facs.rs"
+--- a/brakefold/src/qafold/encoding/deferred.rs
++++ b/brakefold/src/qafold/encoding/deferred.rs
+@@ -473,52 +472,0 @@
+-
+-// Two projections over the original 256 rows. Each lane accumulates 256
+-// products, within the same 512-product bound used by project_columns.
+-#[target_feature(enable = "avx2,avx512f,avx512bw,avx512dq,avx512ifma")]
+-unsafe fn quasar_project_tile(
+-    input: &[F],
+-    width: usize,
+-    start: usize,
+-    scales: &[(Limbs, Limbs)],
+-) -> ([F; 256], [F; 256]) {
+-    let mut a = [[_mm512_setzero_si512(); 6]; 32];
+-    let mut b = a;
+-    for (row, &(r, z)) in input.chunks_exact(width).zip(scales) {
+-        for (i, slice) in row[start..start + 256].chunks_exact(8).enumerate() {
+-            let x = load(slice);
+-            mac(&mut a[i], x, r);
+-            mac(&mut b[i], x, z);
+-        }
+-    }
+-    let mut u = [F::ZERO; 256];
+-    let mut v = u;
+-    for i in 0..32 {
+-        store(&mut u[8 * i..], fold(a[i]));
+-        store(&mut v[8 * i..], fold(b[i]));
+-    }
+-    (u, v)
+-}
+-
+-pub(in super::super) fn quasar_project(
+-    input: &[F],
+-    width: usize,
+-    r: &[F],
+-    z: &[F],
+-) -> (Vec<F>, Vec<F>) {
+-    assert!(RowKernel::Avx512.supported() && std::is_x86_feature_detected!("avx512ifma"));
+-    assert_eq!(r.len(), 256);
+-    assert_eq!(z.len(), 256);
+-    assert_eq!(width.checked_mul(256), Some(input.len()));
+-    assert!(width >= 256 && width % 256 == 0);
+-    // SAFETY: the kernel checks above cover weight, load, mac and store.
+-    // Each index refers to a full group of 256 columns in every input row.
+-    let scales: Vec<_> = r
+-        .iter()
+-        .zip(z)
+-        .map(|(&x, &y)| unsafe { (weight(x), weight(y)) })
+-        .collect();
+-    let (a, b): (Vec<_>, Vec<_>) = (0..width / 256)
+-        .into_par_iter()
+-        .map(|i| unsafe { quasar_project_tile(input, width, 256 * i, &scales) })
+-        .unzip();
+-    (a.into_flattened(), b.into_flattened())
+-}
+--- a/brakefold/src/qafold/encoding/row_major.rs
++++ b/brakefold/src/qafold/encoding/row_major.rs
+@@ -1311,95 +1310,0 @@
+-
+-// Quasar has 256 logical rows. Each of the four 64-wide panels uses
+-// the same low, middle and high butterflies as the current QAFold.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_project(input: &[F], width: usize, r: &[F], z: &[F]) -> (Vec<F>, Vec<F>) {
+-    avx512::deferred::quasar_project(input, width, r, z)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_parity<H, C>(
+-    input: &[F],
+-    scales: &[F],
+-    systematic: &mut [[u8; 32]],
+-    parity_leaves: &mut [[u8; 32]],
+-    hash: H,
+-    combine: C,
+-) -> Result<Vec<F>, Error>
+-where
+-    H: Fn(usize, &[F], &mut [[u8; 32]]) + Sync,
+-    C: Fn([&[[u8; 32]]; 4], &mut [[u8; 32]]) + Sync,
+-{
+-    const LOW: usize = 512;
+-    const PANEL: usize = 64;
+-    const TILE: usize = LOW * PANEL;
+-    let width = scales.len();
+-    if !RowKernel::Avx512.supported()
+-        || !std::is_x86_feature_detected!("avx512ifma")
+-        || !width.is_power_of_two()
+-        || !(1 << 12..=1 << 25).contains(&width)
+-        || width.checked_mul(256) != Some(input.len())
+-        || systematic.len() != width
+-        || parity_leaves.len() != width
+-    {
+-        return Err(Error::EncodingError);
+-    }
+-    let stride = width * PANEL;
+-    let mut parity = buffer_with_capacity::<F>(input.len());
+-    let [a, b, c, d]: [_; 4] = parity.spare_capacity_mut()[..input.len()]
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        systematic.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .enumerate()
+-        .for_each(|(i, (a, b, c, d, out))| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, tile) in [a, b, c, d].into_iter().enumerate() {
+-                let panel = &input[j * stride..(j + 1) * stride];
+-                transpose_tile(panel, width, PANEL, i * LOW, tile);
+-                // SAFETY: transpose_tile initialized this disjoint block in full.
+-                let block =
+-                    unsafe { std::slice::from_raw_parts_mut(tile.as_mut_ptr().cast::<F>(), TILE) };
+-                hash(j, block, &mut partial[j]);
+-                tiles::start(block);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    // SAFETY: every one of the four panels is tiled exactly. No references
+-    // into the spare capacity survive the parallel join.
+-    unsafe {
+-        parity.set_len(input.len());
+-    }
+-    parity
+-        .par_chunks_exact_mut(stride)
+-        .for_each(|panel| tiles::quasar_middle(panel, scales));
+-    let [a, b, c, d]: [_; 4] = parity
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        parity_leaves.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .for_each(|(a, b, c, d, out)| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, block) in [a, b, c, d].into_iter().enumerate() {
+-                tiles::start(block);
+-                hash(j, block, &mut partial[j]);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    Ok(parity)
+-}

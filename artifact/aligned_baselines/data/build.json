@@ -1,0 +1,67 @@
+{
+  "binaries": {
+    "bin/sf-opt": "7f55d9b8396641dcc461446c68abd578a4f885322c57897b6bd66a443f829b54",
+    "bin/sp-fast": "4a741fa4ebe7df078a9879f9ad0f4c617efa3bc3d3658aca7a26c2950f401629"
+  },
+  "compiler_cpp": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0",
+  "compiler_rust": "rustc 1.96.0-nightly (ac7f9ec7d 2026-03-20)",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39
+  ],
+  "flags": "-C target-cpu=native",
+  "host": "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz",
+  "kernel": "6.8.0-149-generic",
+  "limit_gib": 144,
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    1,
+    2,
+    3
+  ],
+  "sources": {
+    "build.sh": "5cdfff27ad4531326f8613eb471b863b5988d75ef5b2447d1d30be0c0bdbe7cd",
+    "fast.json": "1aaae4e9a32213b62e8645ebb0657c7e602ede097be26cbbcca286af4f919294",
+    "measure.py": "ac7a1dc31e3497b18b3f014820acb7c8ee89776f94742b85f1d34ac6d611b3e3",
+    "observe.py": "30a84ad0e265ddd4041de3075df77bfa8b94d45d8671040ffbd1fd4e020d0241",
+    "params.json": "f8a028e7476d097f5caa084a50efe406d5dd63e8923a0e1fc286a49b894f1895",
+    "src/interleave": "5e378920462c88ce6d2eb93631167720f4bb86f28a978dda1b943d35eddef2a3"
+  },
+  "spin": {
+    "lib/libspin.a": "c884985adbc84114f03fc0e3f6747822a9ac7f6de6a5aa8e29172267b45d5dda",
+    "libblake3.a": "c6ac140ec6a5c288605abd47c3184c42c249464bc22cd77142f175b767c35f76"
+  }
+}

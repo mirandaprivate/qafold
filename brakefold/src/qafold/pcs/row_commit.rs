@@ -1,4 +1,6 @@
-//! Top-codeword row layout; recursive extension caches keep their existing layout.
+//! Top codeword storage. A systematic M127 commitment can retain the input
+//! columns and store just the parity rows in the new allocation. Recursive
+//! extension caches and the public row order are unchanged.
 
 use super::*;
 
@@ -29,26 +31,53 @@ pub(super) fn commit_row_owned<B: ShortBaseField>(
         .map_err(|_| Error::EncodingError)?;
     let n_ext_rows = code.codeword_len()?;
     let start = Instant::now();
-    let mut leaves = vec![[0u8; DIGEST_BYTES]; n_ext_rows];
+    // First-touch full-size digest storage across the workers rather than
+    // zeroing a GiB of leaves serially on the calling thread.
+    let mut leaves = crate::qafold_row_major::buffer_with_capacity(n_ext_rows);
+    (0..n_ext_rows)
+        .into_par_iter()
+        .map(|_| [0u8; DIGEST_BYTES])
+        .collect_into_vec(&mut leaves);
     let kernel = RowKernel::best_available();
-    let encoded_entries = {
+    #[cfg(target_arch = "x86_64")]
+    let split = crate::qafold_row_major::can_keep_columns(code, n_cols, kernel)
+        && std::env::var("QA_COMMIT_LAYOUT").as_deref() != Ok("rows");
+    #[cfg(not(target_arch = "x86_64"))]
+    let split = false;
+    let (encoded_entries, systematic_columns) = {
         let leaf_writer = RowLeafWriter::new(&mut leaves);
-        encode_columns_to_rows_consumed_with(code, witness, n_cols, kernel, |first_row, rows| {
-            // SAFETY: the encoder supplies disjoint final row ranges, exactly once,
-            // and joins every callback before returning. The writer checks bounds.
+        let write = |first_row, rows: &[Mersenne127]| {
+            // SAFETY: both encoders publish each final row exactly once,
+            // in disjoint ranges, and join the callbacks before returning.
             unsafe { leaf_writer.hash_rows::<Mersenne127>(first_row, rows, n_cols) }
-        })?
+        };
+        let encode = || -> Result<_, Error> {
+            #[cfg(target_arch = "x86_64")]
+            if split {
+                let parity = crate::qafold_row_major::encode_parity_with(
+                    code, &witness, n_cols, kernel, write,
+                )?;
+                return Ok((parity, Some(witness)));
+            }
+            let full = encode_columns_to_rows_consumed_with(code, witness, n_cols, kernel, write)?;
+            Ok((full, None::<Vec<Mersenne127>>))
+        };
+        encode()?
     };
     let encode_leaves = start.elapsed();
     let start = Instant::now();
     let tree = Blake3MerkleTree::from_leaves(leaves)?;
     let tree_top = start.elapsed();
-    let encoded_entries = *(Box::new(encoded_entries) as Box<dyn Any>)
-        .downcast::<Vec<B>>()
-        .map_err(|_| Error::EncodingError)?;
+    let restore = |v: Vec<Mersenne127>| {
+        (Box::new(v) as Box<dyn Any>).downcast::<Vec<B>>()
+            .map(|values| *values).map_err(|_| Error::EncodingError)
+    };
+    let encoded_entries = restore(encoded_entries)?;
+    let systematic_columns = systematic_columns.map(restore).transpose()?;
     if std::env::var_os("QA_COMMIT_TIMING").is_some() {
+        let layout = if split { "systematic_columns_parity_rows" } else { "rows" };
         eprintln!(
-            "[qa-commit] layout=rows kernel={kernel:?} encoding_leaves_and_input_drop={:.6}s tree_top={:.6}s",
+            "[qa-commit] layout={layout} kernel={kernel:?} encoding_and_leaves={:.6}s tree_top={:.6}s",
             encode_leaves.as_secs_f64(), tree_top.as_secs_f64(),
         );
     }
@@ -56,6 +85,7 @@ pub(super) fn commit_row_owned<B: ShortBaseField>(
     Ok((
         commitment,
         ShortQaFoldCommitmentCache {
+            systematic_columns,
             encoded_entries,
             n_ext_rows,
             n_cols,
@@ -164,6 +194,133 @@ fn mixed_row_dot<B: ShortBaseField>(row: &[B], weights: &[B::Extension]) -> B::E
     (sums[0] + sums[1]) + (sums[2] + sums[3])
 }
 
+#[cfg(all(feature = "parallel", target_arch = "x86_64"))]
+fn project_wide<B: ShortBaseField>(
+    entries: &[B], weights: &[B::Extension], cols: usize, column_sum: bool,
+    columns: bool,
+) -> Option<Vec<B::Extension>> {
+    use std::any::{Any, TypeId};
+    use crate::qafold_short::Mersenne127;
+    if cols != 64 || entries.len() < 4096
+        || TypeId::of::<B>() != TypeId::of::<Mersenne127>()
+        || TypeId::of::<B::Extension>() != TypeId::of::<Mersenne127>()
+        || !crate::qafold_row_major::RowKernel::Avx512.supported()
+        || !std::is_x86_feature_detected!("avx512ifma")
+    {
+        return None;
+    }
+    // SAFETY: both element types are exactly the same as Mersenne127.
+    let input = unsafe { std::slice::from_raw_parts(entries.as_ptr().cast(), entries.len()) };
+    let w = unsafe { std::slice::from_raw_parts(weights.as_ptr().cast(), weights.len()) };
+    let out = if columns {
+        crate::qafold_row_major::project_columns(input, w, column_sum)
+    } else {
+        crate::qafold_row_major::project_rows(input, w, column_sum)
+    };
+    Some(*(Box::new(out) as Box<dyn Any>).downcast::<Vec<B::Extension>>().unwrap())
+}
+
+impl<B: ShortBaseField> ShortQaFoldCommitmentCache<B> {
+    pub(super) fn valid_top(&self, rows: usize, cols: usize) -> bool {
+        if let Some(input) = &self.systematic_columns {
+            self.row_major
+                && self.n_cols == cols
+                && cols == 64
+                && rows >= 4096
+                && rows.is_power_of_two()
+                && rows.checked_mul(2) == Some(self.n_ext_rows)
+                && rows.checked_mul(cols) == Some(input.len())
+                && self.encoded_entries.len() == input.len()
+        } else {
+            self.n_ext_rows.checked_mul(cols) == Some(self.encoded_entries.len())
+        }
+    }
+
+    // Only the systematic block participates in the first two projections.
+    pub(super) fn project_systematic(
+        &self,
+        rows: usize,
+        cols: usize,
+        weights: &[B::Extension],
+        column_sum: bool,
+    ) -> Result<Vec<B::Extension>, Error> {
+        if weights.len() != if column_sum { rows } else { cols } {
+            return Err(Error::EncodingError);
+        }
+        #[cfg(all(feature = "parallel", target_arch = "x86_64"))]
+        if let Some(input) = &self.systematic_columns {
+            return project_wide::<B>(input, weights, cols, column_sum, true)
+                .ok_or(Error::EncodingError);
+        }
+        if column_sum {
+            base_systematic_row_projection_with_layout::<B>(
+                &self.encoded_entries,
+                self.n_ext_rows,
+                rows,
+                cols,
+                weights,
+                self.row_major,
+            )
+        } else {
+            base_systematic_fold_with_layout::<B>(
+                &self.encoded_entries,
+                self.n_ext_rows,
+                rows,
+                cols,
+                weights,
+                self.row_major,
+            )
+        }
+    }
+
+    pub(super) fn read_top_row(&self, row: usize) -> Vec<B> {
+        if let Some(input) = &self.systematic_columns {
+            let rows = self.n_ext_rows / 2;
+            if row < rows {
+                base_encoded_row(input, rows, self.n_cols, row)
+            } else {
+                let i = (row - rows) * self.n_cols;
+                self.encoded_entries[i..i + self.n_cols].to_vec()
+            }
+        } else {
+            base_encoded_row_with_layout(
+                &self.encoded_entries,
+                self.n_ext_rows,
+                self.n_cols,
+                row,
+                self.row_major,
+            )
+        }
+    }
+
+    // An all-rows proof must send column-major codewords. Reconstitute the
+    // same layout used by the original column path only for that wire format.
+    pub(super) fn prepare_all_rows(&mut self) {
+        if let Some(input) = self.systematic_columns.take() {
+            let rows = self.n_ext_rows / 2;
+            let cols = self.n_cols;
+            let entry = |i: usize| {
+                let col = i / self.n_ext_rows;
+                let row = i % self.n_ext_rows;
+                if row < rows {
+                    input[col * rows + row]
+                } else {
+                    self.encoded_entries[(row - rows) * cols + col]
+                }
+            };
+            #[cfg(feature = "parallel")]
+            let all = (0..self.n_ext_rows * cols)
+                .into_par_iter()
+                .map(entry)
+                .collect();
+            #[cfg(not(feature = "parallel"))]
+            let all = (0..self.n_ext_rows * cols).map(entry).collect();
+            self.encoded_entries = all;
+            self.row_major = false;
+        }
+    }
+}
+
 pub(super) fn base_systematic_fold_with_layout<B: ShortBaseField>(
     entries: &[B],
     n_ext_rows: usize,
@@ -187,7 +344,13 @@ pub(super) fn base_systematic_fold_with_layout<B: ShortBaseField>(
     // An indexed collection writes directly into the final allocation. The
     // dimensions are already checked, so no per-row Result/try-collect is needed.
     #[cfg(feature = "parallel")]
-    let result = systematic.par_chunks(n_cols).map(|row| mixed_row_dot::<B>(row, weights)).collect();
+    let result = {
+        #[cfg(target_arch = "x86_64")]
+        let wide = project_wide::<B>(systematic, weights, n_cols, false, false);
+        #[cfg(not(target_arch = "x86_64"))]
+        let wide: Option<Vec<B::Extension>> = None;
+        wide.unwrap_or_else(|| systematic.par_chunks(n_cols).map(|row| mixed_row_dot::<B>(row, weights)).collect())
+    };
     #[cfg(not(feature = "parallel"))]
     let result = systematic.chunks(n_cols).map(|row| mixed_row_dot::<B>(row, weights)).collect();
     if let Some(started) = started {
@@ -217,6 +380,10 @@ pub(super) fn base_systematic_row_projection_with_layout<B: ShortBaseField>(
     let systematic = &entries[..n_rows * n_cols];
     #[cfg(feature = "parallel")]
     {
+        #[cfg(target_arch = "x86_64")]
+        if let Some(wide) = project_wide::<B>(systematic, weights, n_cols, true, false) {
+            return Ok(wide);
+        }
         // Each task scans contiguous rows and owns only one column accumulator.
         // Fixed-size chunks avoid per-row allocations and strided full-matrix reads.
         let rows_per_chunk = 1024usize;
@@ -288,6 +455,86 @@ mod tests {
 
 
     #[test]
+    fn split_cache_preserves_row_and_wire_order() {
+        const R: usize = 4096;
+        const C: usize = 64;
+        let value = |r: usize, c: usize| F::from_u64((r * C + c + 1) as u64);
+        let input = (0..R * C).map(|i| value(i % R, i / R)).collect();
+        let parity = (0..R * C).map(|i| value(R + i / C, i % C)).collect();
+        let mut cache = ShortQaFoldCommitmentCache::<F> {
+            systematic_columns: Some(input),
+            encoded_entries: parity,
+            n_cols: C,
+            n_ext_rows: 2 * R,
+            row_major: true,
+            tree: Blake3MerkleTree { levels: Vec::new() },
+        };
+        assert!(cache.valid_top(R, C));
+        assert!(!cache.valid_top(R / 2, C));
+        assert!(!cache.valid_top(R, C / 2));
+        assert!(cache.project_systematic(R, C, &[], true).is_err());
+        for r in [0, 1, R - 1, R, 2 * R - 1] {
+            assert_eq!(
+                cache.read_top_row(r),
+                (0..C).map(|c| value(r, c)).collect::<Vec<_>>()
+            );
+        }
+        cache.prepare_all_rows();
+        assert!(cache.systematic_columns.is_none() && !cache.row_major);
+        assert!(cache.valid_top(R, C));
+        assert_eq!(cache.encoded_entries.len(), 2 * R * C);
+        for (i, &x) in cache.encoded_entries.iter().enumerate() {
+            assert_eq!(x, value(i % (2 * R), i / (2 * R)));
+        }
+    }
+
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn column_projections_match_scalar_across_chunks() {
+        if !crate::qafold_row_major::RowKernel::Avx512.supported()
+            || !std::is_x86_feature_detected!("avx512ifma")
+        {
+            return;
+        }
+        use ark_std::rand::RngCore;
+        const R: usize = 8192;
+        const C: usize = 64;
+        let mut rng = StdRng::seed_from_u64(0x626c6f636b);
+        let p = <F as ShortBaseField>::MODULUS;
+        let mut field = |i: usize| {
+            let x = match i % 11 {
+                0 => 0,
+                1 => 1,
+                2 => p - 1,
+                3 => p - 2,
+                4 => 1 << 63,
+                5 => 1 << 126,
+                _ => (rng.next_u64() as u128 | ((rng.next_u64() as u128) << 64)) % p,
+            };
+            F::from_canonical_u128_checked(x).unwrap()
+        };
+        let mut data: Vec<_> = (0..R * C).map(&mut field).collect();
+        let mut left: Vec<_> = (0..R).map(&mut field).collect();
+        let right: Vec<_> = (0..C).map(&mut field).collect();
+        // Maximal limbs across all 512 terms in each lane of the first tile.
+        let high = F::from_canonical_u128_checked(p - 1).unwrap();
+        data[..4096].fill(high);
+        left[..4096].fill(high);
+        let a = project_wide::<F>(&data, &left, C, true, true).unwrap();
+        let b = project_wide::<F>(&data, &right, C, false, true).unwrap();
+        let mut sums = vec![F::zero(); R];
+        for (c, column) in data.chunks_exact(R).enumerate() {
+            let mut dot = F::zero();
+            for (r, &x) in column.iter().enumerate() {
+                dot += x * left[r];
+                sums[r] += x * right[c];
+            }
+            assert_eq!(a[c], dot);
+        }
+        assert_eq!(b, sums);
+    }
+
+    #[test]
     fn row_dot_and_indexed_fold_match_scalar_reference() {
         use ark_std::rand::RngCore;
         let mut rng = StdRng::seed_from_u64(0x127_f01d);
@@ -306,6 +553,37 @@ mod tests {
                 assert_eq!(value, expected);
             }
         }
+    }
+
+    #[test]
+    fn wide_projections_match_scalar_across_accumulator_boundaries() {
+        use ark_std::rand::RngCore;
+        let mut rng = StdRng::seed_from_u64(0x127_1f4a);
+        let p = <F as ShortBaseField>::MODULUS;
+        let mut sample = |i: usize| {
+            let x = match i % 9 {
+                0 => 0,
+                1 => 1,
+                2 => p - 1,
+                3 => p - 2,
+                _ => (rng.next_u64() as u128 | ((rng.next_u64() as u128) << 64)) % p,
+            };
+            F::from_canonical_u128_checked(x).unwrap()
+        };
+        let rows = 1025;
+        let matrix: Vec<_> = (0..rows * 64).map(&mut sample).collect();
+        let l: Vec<_> = (0..rows).map(&mut sample).collect();
+        let r: Vec<_> = (0..64).map(&mut sample).collect();
+        let cols = base_systematic_row_projection_with_layout::<F>(
+            &matrix, rows, rows, 64, &l, true,
+        ).unwrap();
+        let dots = base_systematic_fold_with_layout::<F>(&matrix, rows, rows, 64, &r, true).unwrap();
+        let mut expected = vec![F::zero(); 64];
+        for (i, row) in matrix.chunks_exact(64).enumerate() {
+            for (dst, &x) in expected.iter_mut().zip(row) { *dst += l[i] * x; }
+            assert_eq!(dots[i], mixed_row_dot::<F>(row, &r));
+        }
+        assert_eq!(cols, expected);
     }
 
     fn check_nonacc_layouts(size: usize, columns: usize, expect_all_rows: bool) {
@@ -330,6 +608,7 @@ mod tests {
         let tree = build_base_tree::<F>(&entries, n_ext_rows, n_cols).unwrap();
         let column_commitment = ShortQaFoldCommitment { root: tree.root() };
         let column_cache = ShortQaFoldCommitmentCache {
+            systematic_columns: None,
             encoded_entries: entries,
             n_ext_rows,
             n_cols,

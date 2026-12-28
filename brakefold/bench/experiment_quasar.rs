@@ -1,159 +1,25 @@
-use std::{
-    borrow::Borrow,
-    env, fs,
-    marker::PhantomData,
-    time::{Duration, Instant},
-};
-
+//! Quasar PCS on the same M127 input and claim as QAFold at N = 2^30.
 use ark_crypto_primitives::{
-    crh::{CRHScheme, TwoToOneCRHScheme},
-    merkle_tree::{Config, IdentityDigestConverter, Path},
+    crh::CRHScheme,
+    merkle_tree::{Config, Path},
 };
-use ark_ff::{
-    fields::{Fp128, MontBackend, MontConfig},
-    PrimeField,
-};
+use ark_ff::PrimeField;
 use ark_serialize::{CanonicalSerialize, Compress};
-use ark_std::rand::{rngs::StdRng, RngCore, SeedableRng};
-use blake2::Blake2s256;
-use brakefold::quasar::{
-    ParallelSumcheckProof, QuasarBatchOpening, QuasarBatchRowQuery, QuasarCommitment, QuasarConfig,
-    QuasarPC, QuasarProof,
+use ark_std::rand::{rngs::StdRng, SeedableRng};
+use brakefold::{
+    qafold_short::Mersenne127 as Fr,
+    quasar::{
+        m127::{ColHasher, MerkleTreeParams, QuasarM127 as BenchPC},
+        ParallelSumcheckProof, QuasarBatchOpening, QuasarBatchRowQuery, QuasarCommitment,
+        QuasarConfig, QuasarProof,
+    },
 };
-use digest::Digest;
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
-
-#[derive(MontConfig)]
-#[modulus = "170141183460469231731687303715884105727"]
-#[generator = "7"]
-struct Mersenne127Config;
-
-type Fr = Fp128<MontBackend<Mersenne127Config, 2>>;
-
-struct LeafIdentityHasher;
-
-impl CRHScheme for LeafIdentityHasher {
-    type Input = Vec<u8>;
-    type Output = Vec<u8>;
-    type Parameters = ();
-
-    /// Initializes the stateless leaf hasher.
-    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
-        Ok(())
-    }
-
-    /// Returns the prehashed leaf bytes unchanged.
-    fn evaluate<T: Borrow<Self::Input>>(
-        _: &Self::Parameters,
-        input: T,
-    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-        Ok(input.borrow().clone())
-    }
-}
-
-struct FieldToBytesHasher<F, D>(PhantomData<(F, D)>);
-
-impl<F, D> CRHScheme for FieldToBytesHasher<F, D>
-where
-    F: PrimeField + CanonicalSerialize,
-    D: Digest,
-{
-    type Input = Vec<F>;
-    type Output = Vec<u8>;
-    type Parameters = ();
-
-    /// Initializes the stateless field-vector hasher.
-    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
-        Ok(())
-    }
-
-    /// Hashes canonical field encodings with the selected digest.
-    fn evaluate<T: Borrow<Self::Input>>(
-        _: &Self::Parameters,
-        input: T,
-    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-        let mut hasher = D::new();
-        let mut bytes = Vec::new();
-        for value in input.borrow() {
-            bytes.clear();
-            value
-                .serialize_compressed(&mut bytes)
-                .expect("field serialization into Vec should succeed");
-            hasher.update(&bytes);
-        }
-        Ok(hasher.finalize().to_vec())
-    }
-}
-
-struct Blake2sHasher;
-
-impl CRHScheme for Blake2sHasher {
-    type Input = Vec<u8>;
-    type Output = Vec<u8>;
-    type Parameters = ();
-
-    /// Initializes the stateless inner-node hasher.
-    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
-        Ok(())
-    }
-
-    /// Hashes one byte vector with Blake2s.
-    fn evaluate<T: Borrow<Self::Input>>(
-        _: &Self::Parameters,
-        input: T,
-    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-        let mut hasher = Blake2s256::new();
-        hasher.update(input.borrow());
-        Ok(hasher.finalize().to_vec())
-    }
-}
-
-impl TwoToOneCRHScheme for Blake2sHasher {
-    type Input = Vec<u8>;
-    type Output = Vec<u8>;
-    type Parameters = ();
-
-    /// Initializes the stateless two-to-one hasher.
-    fn setup<R: RngCore>(_: &mut R) -> Result<Self::Parameters, ark_crypto_primitives::Error> {
-        Ok(())
-    }
-
-    /// Hashes two child digests with Blake2s.
-    fn evaluate<T: Borrow<Self::Input>>(
-        _: &Self::Parameters,
-        left: T,
-        right: T,
-    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-        let mut hasher = Blake2s256::new();
-        hasher.update(left.borrow());
-        hasher.update(right.borrow());
-        Ok(hasher.finalize().to_vec())
-    }
-
-    /// Compresses two child digests into their parent digest.
-    fn compress<T: Borrow<Self::Output>>(
-        parameters: &Self::Parameters,
-        left: T,
-        right: T,
-    ) -> Result<Self::Output, ark_crypto_primitives::Error> {
-        <Self as TwoToOneCRHScheme>::evaluate(parameters, left.borrow(), right.borrow())
-    }
-}
-
-struct MerkleTreeParams;
-
-impl Config for MerkleTreeParams {
-    type Leaf = Vec<u8>;
-    type LeafDigest = Vec<u8>;
-    type LeafInnerDigestConverter = IdentityDigestConverter<Vec<u8>>;
-    type InnerDigest = Vec<u8>;
-    type LeafHash = LeafIdentityHasher;
-    type TwoToOneHash = Blake2sHasher;
-}
-
-type ColHasher = FieldToBytesHasher<Fr, Blake2s256>;
-type BenchPC = QuasarPC<Fr, MerkleTreeParams, ColHasher>;
+use std::{
+    env, fs,
+    time::{Duration, Instant},
+};
 
 fn main() {
     let cli_log_max = env::args().nth(1).and_then(|value| value.parse().ok());
@@ -226,35 +92,61 @@ fn run_one(
     let setup_start = Instant::now();
     let (pp, vk, setup) = pc.setup(&mut rng).expect("Quasar setup failed");
     let setup_time = setup_start.elapsed();
-
+    assert_ne!(
+        env::var("QUASAR_FAST_PROVER").as_deref(),
+        Ok("1"),
+        "This benchmark uses the original BaseFold encoder without precomputed tables."
+    );
+    println!(
+        "quasar_backend={}",
+        if pc.supports_panels() {
+            "panels_avx512ifma"
+        } else {
+            "portable"
+        }
+    );
+    assert!(vk.basefold.table.is_empty() && vk.basefold.table_w_weights.is_empty());
+    assert!(
+        pp.verifier.basefold.table.is_empty() && pp.verifier.basefold.table_w_weights.is_empty()
+    );
+    println!("basefold_backend=standard_encoding");
     #[cfg(feature = "parallel")]
-    let witness = (0..witness_len)
-        .into_par_iter()
-        .map(|index| Fr::from(index as u64 + 1))
-        .collect::<Vec<_>>();
+    println!("basefold_merkle=inline_batched basefold_rounds=parallel basefold_verify=standard");
     #[cfg(not(feature = "parallel"))]
-    let witness = (0..witness_len)
-        .map(|index| Fr::from(index as u64 + 1))
-        .collect::<Vec<_>>();
-    let point = (0..log_witness)
-        .map(|index| Fr::from(2 * index as u64 + 3))
-        .collect::<Vec<_>>();
+    println!("basefold_merkle=generic basefold_rounds=serial basefold_verify=standard");
+    println!("hash_suite=blake3 outer=blake3 selector=blake3 transcript=blake3 basefold=blake3 table=blake3-xof64");
+    println!(
+        "basefold_log_rate={} precomputed=false",
+        vk.basefold.log_rate
+    );
+
+    let (witness, point, scale) = if log_witness == 30 {
+        input_n30(n_rows)
+    } else {
+        let witness = (0..witness_len).map(|i| Fr::from(i as u64 + 1)).collect();
+        let point = (0..log_witness)
+            .map(|i| Fr::from(2 * i as u64 + 3))
+            .collect();
+        (witness, point, Fr::from(1u64))
+    };
+    let eval_start = Instant::now();
     let value = evaluate_row_major_mle(&witness, n_rows, config.n_cols(), &point);
 
+    println!("claim_prepare_s={:.9}", eval_start.elapsed().as_secs_f64());
+    if log_witness == 30 {
+        report_claim(value, scale);
+    }
     let commit_start = Instant::now();
     let (commitment, state) = pc
-        .commit_owned(&pp, witness)
+        .commit_m127(&pp, witness)
         .expect("Quasar commitment failed");
     let commit_time = commit_start.elapsed();
 
     let open_start = Instant::now();
-    let proof = pc
+    let mut proof = pc
         .open(&pp, &setup, &commitment, &point, value, state)
         .expect("Quasar opening failed");
     let open_time = open_start.elapsed();
-    assert!(pc
-        .verify(&vk, &commitment, &point, value, &proof)
-        .expect("Quasar verification failed"));
     let verifier_time = benchmark_verifier(
         &pc,
         &vk,
@@ -266,7 +158,92 @@ fn run_one(
         verify_samples,
         verify_batch_size,
     );
+    let root_hex: String = commitment.root.iter().map(|b| format!("{b:02x}")).collect();
+    println!("verified=true commitment_root={root_hex}");
+    if env::var("QUASAR_CHECK").as_deref() == Ok("1") {
+        let one = Fr::from(1u64);
+        let valid = |proof: &QuasarProof<Fr, MerkleTreeParams, ColHasher>, y| {
+            pc.verify(&vk, &commitment, &point, y, proof)
+                .unwrap_or(false)
+        };
+        assert!(!valid(&proof, value + one));
+        proof.column_queries[0].column[0] += one;
+        assert!(!valid(&proof, value));
+        proof.column_queries[0].column[0] -= one;
+        proof.batch_opening.row_queries[0].virtual_pair.0 += one;
+        assert!(!valid(&proof, value));
+        proof.batch_opening.row_queries[0].virtual_pair.0 -= one;
+        proof.batch_opening.basefold_proof.openings[0].query_paths[0][0].0 += one;
+        assert!(!valid(&proof, value));
+        proof.batch_opening.basefold_proof.openings[0].query_paths[0][0].0 -= one;
+        assert!(valid(&proof, value));
+        println!(
+            "reject_claim=true reject_column=true reject_batch=true reject_fold=true restored=true"
+        );
+    }
     let proof_bytes = proof_size(&proof);
+    let mut wire = Vec::new();
+    macro_rules! write_fields {
+        ($($v:expr),+) => { $( ($v).serialize_compressed(&mut wire).unwrap(); )+ };
+    }
+    write_fields!(
+        proof.u_commitments,
+        proof.q_commitments,
+        proof.column_queries.len() as u64
+    );
+    for col in &proof.column_queries {
+        write_fields!(col.column, col.path);
+    }
+    write_fields!(
+        proof.selector_sumcheck.first_rounds,
+        proof.selector_sumcheck.second_rounds,
+        proof.u_at_selector,
+        proof.q_at_selector,
+        proof.u_at_gamma,
+        proof.q_at_gamma,
+        proof.encoding_sumcheck.first_rounds,
+        proof.encoding_sumcheck.second_rounds,
+        proof.alpha_at_e2,
+        proof.input_sumcheck.first_rounds,
+        proof.input_sumcheck.second_rounds,
+        proof.u1_at_e3,
+        proof.q1_at_e3
+    );
+    let batch = &proof.batch_opening;
+    write_fields!(
+        batch.sumcheck_rounds,
+        batch.terminal_evals,
+        batch.virtual_commitment,
+        batch.row_queries.len() as u64
+    );
+    for row in &batch.row_queries {
+        write_fields!(
+            row.virtual_pair.0,
+            row.virtual_pair.1,
+            row.virtual_path,
+            row.source_pairs,
+            row.source_paths
+        );
+    }
+    write_fields!(batch.basefold_proof);
+    assert_eq!(wire.len(), proof_bytes);
+    println!(
+        "wire_root={} wire_blake3={} bytes={}",
+        blake3::hash(&commitment.root),
+        blake3::hash(&wire),
+        wire.len()
+    );
+    if let Some(file) = env::var_os("QUASAR_WRITE_WIRE") {
+        // Optional cross-build byte comparison, after the measured verifier.
+        use std::io::Write;
+        assert_eq!(env::var("QUASAR_CHECK").as_deref(), Ok("1"));
+        let mut output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(file)
+            .expect("new wire-check file required");
+        output.write_all(&wire).expect("write proof");
+    }
     let commitment_bytes = serialized_size(&commitment.root);
     let peak_mib = peak_memory_mib().unwrap_or(f64::NAN);
 
@@ -476,4 +453,56 @@ fn peak_memory_mib() -> Option<f64> {
 
 fn format_duration(duration: Duration) -> String {
     format!("{:.6} s", duration.as_secs_f64())
+}
+
+// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
+fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
+    use brakefold::qafold_short::{Mersenne127 as Base, ShortBaseField};
+    let n = 1usize << 30;
+    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
+    #[cfg(feature = "parallel")]
+    let mut witness = brakefold::qafold_row_major::buffer_with_capacity(n);
+    #[cfg(feature = "parallel")]
+    (0..n)
+        .into_par_iter()
+        .map(|_| Fr::from(0u64))
+        .collect_into_vec(&mut witness);
+    #[cfg(not(feature = "parallel"))]
+    let mut witness = vec![Fr::from(0u64); n];
+    #[cfg(not(feature = "parallel"))]
+    let chunks = witness.chunks_mut(1 << 16);
+    #[cfg(feature = "parallel")]
+    let chunks = witness.par_chunks_mut(1 << 16);
+    chunks.enumerate().for_each(|(idx, chunk)| {
+        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
+        for x in chunk {
+            *x = sample(&mut rng);
+        }
+    });
+    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
+    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
+    // For these fixed points none of the denominators vanishes. Match QAFold's
+    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
+    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
+    let mut point: Vec<Fr> = u
+        .into_iter()
+        .rev()
+        .map(|x| x / (Fr::from(1u64) + x))
+        .collect();
+    if quasar_rows > 0 {
+        point.rotate_right(quasar_rows.ilog2() as usize);
+    }
+    (witness, point, scale)
+}
+
+fn report_claim(value: Fr, scale: Fr) {
+    let mut claim = Vec::new();
+    (scale * value).serialize_compressed(&mut claim).unwrap();
+    assert_eq!(claim.len(), 16);
+    println!(
+        "monomial_claim={}",
+        claim.iter().map(|x| format!("{x:02x}")).collect::<String>()
+    );
+    #[cfg(feature = "parallel")]
+    println!("actual_rayon_workers={}", rayon::current_num_threads());
 }

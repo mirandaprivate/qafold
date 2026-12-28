@@ -5,7 +5,6 @@ from observe import sha, run, P, HERE, utc, start
 B=HERE/'binary'
 V='nightly-2026-03-21'
 SPEC={
-    'Castor':('bench_pcs',''),
     'binary-hyperfold':('bench_pcs','--no-default-features --features parallel'),
     'upstream-flock':('pcs_full','-p flock-prover'),
     'binius2':('binius2-bench',''),
@@ -44,14 +43,6 @@ def rows(tag,path=P):
     def row(i,c,o,v,cm,proof,native=None,**kw):
         return dict(rep=i,commit_s=c,open_s=o,prover_s=c+o if None not in (c,o) else None,
             verifier_ms=v,cm_bytes=cm,proof_bytes=proof,native_bytes=proof if native is None else native,**kw)
-    if tag=='castor':
-        assert 'CASTOR16,1073741824,17179869184' in log and 'threads=32 ' in log
-        root=int(one(r'Outer commitment root\s+(\d+) B'))
-        tags=re.findall(r'Outer row tags \(B_0\)\s+(\d+) B',log)
-        cm=root+sum(map(int,tags))
-        matches=re.findall(r'^sample=(\d+) commit_ms=(\S+) open_ms=(\S+) verify_ms=(\S+) .*proof_bytes=(\d+)$',log,re.M)
-        assert [int(t[0]) for t in matches]==[1,2,3]
-        return [row(int(i),float(c)/1000,float(o)/1000,float(v),cm,int(b)-cm,int(b)) for i,c,o,v,b in matches]
     if tag=='binary-hyperfold':
         trials=list(csv.DictReader((path/(tag+'.csv')).read_text().splitlines(keepends=True)))
         schedule,=json.loads((path/'binary-schedule.json').read_text())
@@ -115,7 +106,6 @@ def main():
         print(tag,rows(tag),flush=True)
     # Process-wide virtual allocation guard for all subsequent children.
     resource.setrlimit(resource.RLIMIT_AS,(335<<30,335<<30))
-    case('castor','Castor','--m 30 --r 5 --c 2 --witness-bits 128 --threads 32 --warmup 1 --iters 3 --rbr-bits 100 --radius-mode endpoint --seed 20261119')
     case('binary-hyperfold','binary-hyperfold','--mu 30 --r 8 --c 2 --base-field-bits 128 --threads 32 --security-bits 100 --distance-mode primal-dual --warmup 1 --iters 3 --csv data/binary-hyperfold.csv --schedule-json data/binary-schedule.json')
     # Cross-check the chosen public profile with the authors' verifier.
     sys.path.insert(0,str(B/'binary-hyperfold/scripts'))

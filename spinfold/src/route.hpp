@@ -1,6 +1,5 @@
 #pragma once
 #include "tables.hpp"
-#include "lanes.hpp"
 namespace {
 namespace spinfold {
 // Packet permutation claim:
@@ -18,12 +17,14 @@ RouteResult prove_route(Channel &c, const Info &info, const Factors *f, Pt point
     size_t n = bit(d);
     check(d < 27 && n == info.route.n, "permutation degree");
     const unsigned pairs = info.pairs, blocks = d - pairs, terms = blocks + 1, evals = terms + 1;
-    vector<V> v;
+    // First-touch all routing arrays in their parallel writers. Every slot is
+    // assigned before the first round, including the final contraction below.
+    vector<unique_ptr<F[]>> v;
     if (c.prove) {
         auto four = eq(point.first(2));
         v.reserve(terms);
         for (unsigned j = 0; j < terms; ++j)
-            v.emplace_back(n);
+            v.emplace_back(std::make_unique_for_overwrite<F[]>(n));
 #pragma omp parallel for
         for (size_t i = 0; i < n; ++i) {
             F a = 0;
@@ -31,16 +32,20 @@ RouteResult prove_route(Channel &c, const Info &info, const Factors *f, Pt point
                 a ^= mul(wh[i * 4 + b], four[b]);
             v[blocks][i] = a;
         }
-#pragma omp parallel for
+        constexpr size_t chunk = 8192;
+#pragma omp parallel for collapse(2) schedule(static)
         for (unsigned j = 0; j < blocks; ++j) {
-            if (j < pairs) {
-                const F a = 1 ^ x[2 * j], b = 1 ^ x[2 * j + 1], ab = mul(a, b);
-                const F lut[4] = {ab, ab ^ b, ab ^ a, ab ^ a ^ b ^ 1};
-                for (size_t i = 0; i < n; ++i)
-                    v[j][i] = lut[(f->perm[i] >> (2 * j)) & 3u];
-            } else {
-                for (size_t i = 0; i < n; ++i)
-                    v[j][i] = 1 ^ x[j + pairs] ^ ((f->perm[i] >> (j + pairs)) & 1u);
+            for (size_t lo = 0; lo < n; lo += chunk) {
+                size_t end = std::min(lo + chunk, n);
+                if (j < pairs) {
+                    const F a = 1 ^ x[2 * j], b = 1 ^ x[2 * j + 1], ab = mul(a, b);
+                    const F lut[4] = {ab, ab ^ b, ab ^ a, ab ^ a ^ b ^ 1};
+                    for (size_t i = lo; i < end; ++i)
+                        v[j][i] = lut[(f->perm[i] >> (2 * j)) & 3u];
+                } else {
+                    for (size_t i = lo; i < end; ++i)
+                        v[j][i] = 1 ^ x[j + pairs] ^ ((f->perm[i] >> (j + pairs)) & 1u);
+                }
             }
         }
     }
@@ -52,21 +57,42 @@ RouteResult prove_route(Channel &c, const Info &info, const Factors *f, Pt point
 #pragma omp parallel if (n >= 512)
             {
                 F acc[32] = {};
-#pragma omp for schedule(static)
-                for (size_t i = 0; i < n; ++i) {
+                size_t done = 0;
+#if SPINFOLD_LANES
+                // Keep four independent rows in the lanes. The polynomial
+                // recurrence now needs no cross-lane shifts or padding.
+                done = n / 4 * 4;
+                Quad sums[32]{};
+#pragma omp for schedule(static) nowait
+                for (size_t i = 0; i < done; i += 4) {
+                    Quad poly[32];
+                    poly[0] = load4(&v[0][i]);
+                    poly[1] = poly[0] ^ load4(&v[0][i + n]);
+                    for (unsigned j = 1; j < terms; ++j) {
+                        const Quad a = load4(&v[j][i]), b = a ^ load4(&v[j][i + n]);
+                        poly[j + 1] = mul4(poly[j], b);
+                        for (unsigned k = j; k > 0; --k)
+                            poly[k] = sum4(poly[k], a, poly[k - 1], b);
+                        poly[0] = mul4(poly[0], a);
+                    }
+                    for (unsigned k = 0; k < evals; ++k)
+                        sums[k] ^= poly[k];
+                }
+                for (unsigned k = 0; k < evals; ++k) {
+                    F x[4];
+                    save4(x, sums[k]);
+                    acc[k] = x[0] ^ x[1] ^ x[2] ^ x[3];
+                }
+#endif
+#pragma omp for schedule(static) nowait
+                for (size_t i = done; i < n; ++i) {
                     // Multiply the terms as polynomials and aggregate coefficients.
                     // Coefficient representation works directly in characteristic two.
-                    F raw[33]{};
-                    F *poly = raw + 1;
+                    F poly[32];
                     poly[0] = v[0][i];
                     poly[1] = v[0][i] ^ v[0][i + n];
                     for (unsigned j = 1; j < terms; ++j) {
                         F a = v[j][i], b = a ^ v[j][i + n];
-#if SPINFOLD_LANES
-                        Quad ma = splat(a), mb = splat(b);
-                        for (int k = 4 * int((j + 1) / 4); k >= 0; k -= 4)
-                            save4(poly + k, sum4(load4(poly + k), ma, load4(poly + k - 1), mb));
-#else
                         if (!b) {
                             poly[j + 1] = 0;
                             for (unsigned k = 0; k <= j; ++k)
@@ -82,7 +108,6 @@ RouteResult prove_route(Channel &c, const Info &info, const Factors *f, Pt point
                                 poly[k] = mul(poly[k], a) ^ mul(poly[k - 1], b);
                             poly[0] = mul(poly[0], a);
                         }
-#endif
                     }
                     for (unsigned k = 0; k < evals; ++k)
                         acc[k] ^= poly[k];
@@ -105,6 +130,18 @@ RouteResult prove_route(Channel &c, const Info &info, const Factors *f, Pt point
         for (unsigned j = terms; j-- > 0;)
             target = mul(target, s) ^ proof[j];
         if (c.prove) {
+#if SPINFOLD_LANES
+            if (n >= 4) {
+                const Quad t = splat(s);
+#pragma omp parallel for collapse(2) schedule(static) if (n >= 1024)
+                for (unsigned j = 0; j < terms; ++j)
+                    for (size_t i = 0; i < n; i += 4) {
+                        Quad a = load4(&v[j][i]), b = load4(&v[j][i + n]);
+                        save4(&v[j][i], a ^ mul4(t, a ^ b));
+                    }
+                continue;
+            }
+#endif
 #pragma omp parallel for collapse(2) schedule(static) if (n >= 1024)
             for (unsigned j = 0; j < terms; ++j)
                 for (size_t i = 0; i < n; ++i)

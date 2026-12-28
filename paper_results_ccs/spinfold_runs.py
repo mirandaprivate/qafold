@@ -11,33 +11,41 @@ from observe import HERE, P, run, sha, start, utc
 
 ENTRY = 'spinfold-build/pcs'
 CHECK = 'spinfold-build/check-generator'
-KS = [23, 18, 14]
+KS = [22, 18, 14]
 PREVIOUS = [24, 18, 14]
 Q = 2045
 INPUT = 37
-TABLES = [0, 1536, 1024]
+TABLES = [0, 1024, 1024]
 MODES = ('spinfold', 'direct')
 
 
 def cases():
-    for i in range(4):
-        jobs = [('spinfold', 'spinfold', KS), ('spinfold-linear', 'direct', KS),
-                ('sf-k24', 'spinfold', PREVIOUS)]
-        # Rotate all three configurations. Trial zero is always a warmup.
-        for name, mode, ks in jobs[i % 3:]+jobs[:i % 3]:
-            yield f'{name}-{i}', [ENTRY, mode, str(INPUT), str(i), 'time', *map(str, ks)]
+    jobs = [('spinfold', 'spinfold', KS, 'time'), ('spinfold-linear', 'direct', KS, 'time'),
+            ('sf-k24', 'spinfold', PREVIOUS, 'time'),
+            ('sf-k24-512', 'spinfold', PREVIOUS, 'time512')]
+    # Keep paired inputs adjacent and reverse the order within each pair.
+    # Each profile takes each position once. Trial zero is a warmup.
+    for i, order in enumerate(((0, 1, 2, 3), (3, 2, 1, 0), (2, 3, 0, 1), (1, 0, 3, 2))):
+        for index in order:
+            name, mode, ks, action = jobs[index]
+            yield f'{name}-{i}', [ENTRY, mode, str(INPUT), str(i), action, *map(str, ks)]
 
 
 def decode(d, argv):
     exe, mode, n, trial, action, *raw = argv
     ks = list(map(int, raw))
-    assert exe == ENTRY and n == str(INPUT) and mode in MODES and action == 'time'
+    assert exe == ENTRY and n == str(INPUT) and mode in MODES
+    assert action == 'time' or (action == 'time512' and ks == PREVIOUS)
     assert ks == KS or (ks == PREVIOUS and mode == 'spinfold')
     assert d['variant'] == mode and d['accepted'] is True and d['trial'] == int(trial)
     assert d['log_bits'] == INPUT and d['log_k'] == ks and d['threads'] == 32 and d['q'] == Q
-    stripes = 1 << (INPUT - ks[0] - 9)
+    width = 256 if ks == PREVIOUS and action == 'time' else 512
+    stripes = (1 << (INPUT - ks[0])) // width
+    assert d['encode_width_bits'] == width
+    assert 0 <= d['pack_input_s'] < d['encode_s']
+    assert (d['pack_input_s'] > 0) == (width == 256)
     assert d['encode_stripes'] == stripes and d['encode_workers'] == min(32, stripes)
-    assert d['listed_lengths'] is (ks == PREVIOUS)
+    assert d['listed_lengths'] is True
     aux_bits = TABLES if ks == KS else [0, 3072, 1024]
     assert d['aux_width_bits'] == (aux_bits if mode == 'spinfold' else [0]*len(ks))
     assert all(len(bytes.fromhex(d[key])) == size for key, size in
@@ -69,7 +77,7 @@ def decode(d, argv):
     generator = 0
     if mode == 'spinfold':
         protocol += sum(32 * k for k in ks[1:])  # merging incoming public claims
-        for k, pairs in zip(ks, (5 if ks == KS else 8, 8)):
+        for k, pairs in zip(ks, (10 if ks == KS else 8, 8)):
             dlog = k - 1
             blocks = dlog - pairs
             generator += 16 * (1 + 2*(k+1) + 2 + dlog*(blocks+2) + 1 + blocks
@@ -112,15 +120,20 @@ def execute():
     # Small checks and generator diagnostics are kept separate from all timings.
     run('sf-check', [ENTRY, 'spinfold', '32', '0', 'check', '20', '16', '14'],
         minimum=8, interval=.05)
-    run('sf-check23', [ENTRY, 'spinfold', '32', '0', 'check', '23', '18', '14'],
+    run('sf-check22', [ENTRY, 'spinfold', '32', '0', 'check', *map(str, KS)],
         minimum=16, interval=.05)
-    run('sf-generator', [CHECK, '2', '22', '23', '24'], minimum=32, interval=.1)
-    claims, roots = {}, {}
+    run('sf-check24', [ENTRY, 'spinfold', '33', '1', 'check', *map(str, PREVIOUS)],
+        minimum=32, interval=.05)
+    run('sf-generator', [CHECK, '2', '22', '24'], minimum=32, interval=.1)
+    claims, roots, proofs = {}, {}, {}
     for tag, argv in cases():
         d = decode(json.loads(run(tag, argv, minimum=156, interval=.2).read_text()), argv)
         assert claims.setdefault(d['trial'], d['claim']) == d['claim']
         key = d['trial'], d['log_k'][0]
         assert roots.setdefault(key, d['commitment']) == d['commitment']
+        if d['log_k'] == PREVIOUS:
+            proof = d['proof_hash'], d['proof_bytes']
+            assert proofs.setdefault(key, proof) == proof
         print(utc(), tag, d['prover_s'], d['proof_bytes'], d['verify_ms'], flush=True)
     (P / 'spinfold.done').write_text(utc()+'\n')
 

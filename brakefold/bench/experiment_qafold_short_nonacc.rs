@@ -497,6 +497,20 @@ fn run_one<B: ShortBaseField>(
 }
 
 fn build_witness<B: ShortBaseField>(witness_size: usize, mode: &str) -> Vec<B> {
+    // Keep exactly N raw, column-major field elements. No parity capacity,
+    // encoding, permutation, hashes or commitment setup are prepared here.
+    #[cfg(feature = "parallel")]
+    let mut witness = if std::any::TypeId::of::<B>() == std::any::TypeId::of::<Mersenne127>()
+        && witness_size >= 1 << 25
+        && env::var("QA_INPUT_HUGEPAGES").as_deref() != Ok("0")
+    {
+        let mut input = brakefold::qafold_row_major::buffer_with_capacity(witness_size);
+        (0..witness_size).into_par_iter().map(|_| B::zero()).collect_into_vec(&mut input);
+        input
+    } else {
+        vec![B::zero(); witness_size]
+    };
+    #[cfg(not(feature = "parallel"))]
     let mut witness = vec![B::zero(); witness_size];
     if mode == "random" {
         // Fixed chunks and independent seeds make full-width sampling reproducible

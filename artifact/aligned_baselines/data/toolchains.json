@@ -1,0 +1,17 @@
+{
+  "binaries": {
+    "sf-opt": {
+      "comments": [
+        "GCC: (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0"
+      ],
+      "sha256": "7f55d9b8396641dcc461446c68abd578a4f885322c57897b6bd66a443f829b54"
+    },
+    "sp-fast": {
+      "comments": [
+        "GCC: (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0"
+      ],
+      "sha256": "4a741fa4ebe7df078a9879f9ad0f4c617efa3bc3d3658aca7a26c2950f401629"
+    }
+  },
+  "cpp": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.5) 11.4.0"
+}

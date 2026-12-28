@@ -254,8 +254,22 @@ impl<E: ShortFieldElement> MultiEvalColumnWeightState<E> {
         debug_assert_eq!(self.logical_cols, 1);
         debug_assert!(self.terms.iter().all(|term| term.col_weights.len() == 1));
         debug_assert_eq!(self.terms.len(), row_weights.len());
-        let mut values = vec![E::zero(); rows];
-        for (row_weights, term) in row_weights.into_iter().zip(self.terms) {
+        // Reuse the first claim's storage. Its weights are no longer needed
+        // separately after the column fold.
+        let mut pairs = row_weights.into_iter().zip(self.terms);
+        let Some((mut values, first)) = pairs.next() else {
+            return vec![E::zero(); rows];
+        };
+        debug_assert_eq!(values.len(), rows);
+        let first_scale = first.scale * first.col_weights[0];
+        #[cfg(feature = "parallel")]
+        values.par_iter_mut().with_min_len(ROW_PARALLEL_THRESHOLD)
+            .for_each(|value| *value *= first_scale);
+        #[cfg(not(feature = "parallel"))]
+        for value in &mut values {
+            *value *= first_scale;
+        }
+        for (row_weights, term) in pairs {
             let scale = term.scale * term.col_weights[0];
             #[cfg(feature = "parallel")]
             if rows >= ROW_PARALLEL_THRESHOLD {
@@ -531,6 +545,9 @@ pub(super) fn prove_multi_eval<B: ShortBaseField>(
     drop(source_evaluations);
     let mut right = weights.into_row_values(row_weights, rows);
     let folded_vector = matrix.into_values();
+    #[cfg(feature = "parallel")]
+    let mut left: Vec<_> = folded_vector.par_iter().copied().collect();
+    #[cfg(not(feature = "parallel"))]
     let mut left = folded_vector.clone();
     for _ in 0..log_rows {
         let half = left.len() / 2;

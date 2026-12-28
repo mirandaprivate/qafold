@@ -1,0 +1,91 @@
+id,scheme,input,trial,commit_s,open_s,prover_s,proof_mib,verify_ms,opening_bytes,source_file
+direct,"Ligero-QA (2,048 columns)",M127,1,2.734235055,0.183135776,2.917370831,22.83261108398,13.630555,23941728,artifact/commit_optimization/trials.csv
+direct,"Ligero-QA (2,048 columns)",M127,2,2.734972328,0.187863787,2.922836115,22.83261108398,12.587651,23941728,artifact/commit_optimization/trials.csv
+direct,"Ligero-QA (2,048 columns)",M127,3,2.715215289,0.187950427,2.903165716,22.83261108398,12.719581,23941728,artifact/commit_optimization/trials.csv
+direct,"Ligero-QA (2,048 columns)",M127,4,2.723752243,0.179563868,2.903316111,22.83261108398,13.402322,23941728,artifact/commit_optimization/trials.csv
+direct,"Ligero-QA (2,048 columns)",M127,5,2.6924143,0.176439465,2.868853765,22.83261108398,13.324473,23941728,artifact/commit_optimization/trials.csv
+direct,"Ligero-QA (2,048 columns)",M127,6,2.72707337,0.178572031,2.905645401,22.83261108398,13.077714,23941728,artifact/commit_optimization/trials.csv
+qa64,QAFold (t = 64),M127,1,2.615187813,1.5548565,4.170044313,4.77578163147,13.1905,5007770,artifact/quasar_optimization/trials.csv
+qa64,QAFold (t = 64),M127,2,2.612873941,1.547956955,4.160830896,4.77578163147,10.859819,5007770,artifact/quasar_optimization/trials.csv
+qa64,QAFold (t = 64),M127,3,2.599904469,1.561800687,4.161705156,4.77578163147,12.557526,5007770,artifact/quasar_optimization/trials.csv
+qa64,QAFold (t = 64),M127,4,2.633480352,1.604583069,4.238063421,4.77578163147,11.813548,5007770,artifact/quasar_optimization/trials.csv
+qa64,QAFold (t = 64),M127,5,2.629325757,1.529361361,4.158687118,4.77578163147,10.768784,5007770,artifact/quasar_optimization/trials.csv
+qa64,QAFold (t = 64),M127,6,2.628419884,1.516942413,4.145362297,4.77578163147,11.098946,5007770,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,1,2.437223262,29.962841552,32.400064814,9.935646057129,29.77913,10418280,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,2,2.463141129,29.897146899,32.360288028,9.935646057129,29.336788,10418280,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,3,2.413723429,29.878875467,32.292598896,9.935646057129,29.37998,10418280,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,4,2.421190036,29.835602467,32.256792503,9.935646057129,29.338589,10418280,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,5,2.440444366,29.961658104,32.40210247,9.935646057129,29.329417,10418280,artifact/quasar_optimization/trials.csv
+quasar,Quasar,M127,6,2.42500494,29.882093227,32.307098167,9.935646057129,29.342594,10418280,artifact/quasar_optimization/trials.csv
+owned,"Ligero-QA, owned input",M127,1,12.257429641,0.373045932,12.630475573,22.83261108398,36.82494,23941728,paper_results_ccs/generated/trials.csv
+owned,"Ligero-QA, owned input",M127,2,11.955481137,0.354689579,12.310170716,22.83261108398,32.921156,23941728,paper_results_ccs/generated/trials.csv
+owned,"Ligero-QA, owned input",M127,3,11.912473005,0.356249769,12.268722774,22.83261108398,32.051517,23941728,paper_results_ccs/generated/trials.csv
+b3,"Ligero-QA, buffered",M127,1,20.689369902,0.338640314,21.028010216,22.83261108398,37.114735,23941728,paper_results_ccs/generated/trials.csv
+b3,"Ligero-QA, buffered",M127,2,20.474827116,0.337033323,20.811860439,22.83261108398,26.842548,23941728,paper_results_ccs/generated/trials.csv
+b3,"Ligero-QA, buffered",M127,3,20.816539786,0.357480335,21.174020121,22.83261108398,35.247349,23941728,paper_results_ccs/generated/trials.csv
+ligero,"Ligero-QA, BLAKE2s",M127,1,22.631495261,0.328778791,22.960274052,22.83261108398,38.831872,23941728,paper_results_ccs/generated/trials.csv
+ligero,"Ligero-QA, BLAKE2s",M127,2,21.818167047,0.364004303,22.18217135,22.83261108398,40.45717,23941728,paper_results_ccs/generated/trials.csv
+ligero,"Ligero-QA, BLAKE2s",M127,3,22.409536023,0.338705522,22.748241545,22.83261108398,41.828142,23941728,paper_results_ccs/generated/trials.csv
+hyperfold-qa,HyperFold-QA,M127,1,14.457836191,41.567839106,56.025675297,1.22527217865,8.313393,1284791,paper_results_ccs/generated/trials.csv
+hyperfold-qa,HyperFold-QA,M127,2,14.560075072,41.600542663,56.160617735,1.22527217865,8.624683,1284791,paper_results_ccs/generated/trials.csv
+hyperfold-qa,HyperFold-QA,M127,3,14.490343395,41.608370315,56.09871371,1.22527217865,8.626357,1284791,paper_results_ccs/generated/trials.csv
+hyperfold-rs,HyperFold-RS,M127,1,18.232790398,41.582347331,59.815137729,1.156070709229,8.009113,1212228,paper_results_ccs/generated/trials.csv
+hyperfold-rs,HyperFold-RS,M127,2,18.212253556,41.698567644,59.9108212,1.156070709229,7.963035,1212228,paper_results_ccs/generated/trials.csv
+hyperfold-rs,HyperFold-RS,M127,3,18.137609245,41.397740289,59.535349534,1.156070709229,7.969853,1212228,paper_results_ccs/generated/trials.csv
+brakedown,Brakedown,M127,1,64.461673,0.433392,64.895065,60.56555175781,427.255,63507584,paper_results_ccs/generated/trials.csv
+brakedown,Brakedown,M127,2,65.714169,0.411742,66.125911,60.56555175781,429.241,63507584,paper_results_ccs/generated/trials.csv
+brakedown,Brakedown,M127,3,66.146408,0.442473,66.588881,60.56555175781,492.329,63507584,paper_results_ccs/generated/trials.csv
+beep-qa,"HyperFold-QA, BEEP",M127,1,14.944606877,52.979948807,67.924555684,0.8672370910645,6.578492,909364,paper_results_ccs/generated/trials.csv
+beep-qa,"HyperFold-QA, BEEP",M127,2,14.924379276,52.997353959,67.921733235,0.8672370910645,6.597729,909364,paper_results_ccs/generated/trials.csv
+beep-qa,"HyperFold-QA, BEEP",M127,3,15.024903342,53.007121482,68.032024824,0.8672370910645,6.613244,909364,paper_results_ccs/generated/trials.csv
+beep-rs,"HyperFold-RS, BEEP",M127,1,18.229218638,52.430505963,70.659724601,0.8159656524658,6.305397,855602,paper_results_ccs/generated/trials.csv
+beep-rs,"HyperFold-RS, BEEP",M127,2,18.661259039,52.465754413,71.127013452,0.8159656524658,6.307206,855602,paper_results_ccs/generated/trials.csv
+beep-rs,"HyperFold-RS, BEEP",M127,3,18.906709696,52.440864707,71.347574403,0.8159656524658,6.348622,855602,paper_results_ccs/generated/trials.csv
+basefold,BaseFold-RS,M127,1,299.37770098,210.996706061,510.374407041,21.04681396484,41.993382,22069184,paper_results_ccs/generated/trials.csv
+basefold,BaseFold-RS,M127,2,308.352701448,206.723792422,515.07649387,21.04681396484,42.865302,22069184,paper_results_ccs/generated/trials.csv
+basefold,BaseFold-RS,M127,3,308.667262977,204.853937012,513.521199989,21.04681396484,42.677727,22069184,paper_results_ccs/generated/trials.csv
+binary-qafold,Binary-QAFold,B128,1,4.497841886,1.160368143,5.658210029,1.458099365234,1.117968,1528928,binary-qafold/results/server/m30.csv
+binary-qafold,Binary-QAFold,B128,2,4.491679881,1.117805233,5.609485114,1.458099365234,1.137517,1528928,binary-qafold/results/server/m30.csv
+binary-qafold,Binary-QAFold,B128,3,4.475160142,1.17216367,5.647323812,1.458099365234,1.134668,1528928,binary-qafold/results/server/m30.csv
+binary-qafold,Binary-QAFold,B128,4,4.497011964,1.124234428,5.621246392,1.458099365234,1.118868,1528928,binary-qafold/results/server/m30.csv
+binary-qafold,Binary-QAFold,B128,5,4.502266992,1.161455375,5.663722367,1.458099365234,1.126438,1528928,binary-qafold/results/server/m30.csv
+binary-qafold,Binary-QAFold,B128,6,4.48954553,1.153052864,5.642598394,1.458099365234,1.183631,1528928,binary-qafold/results/server/m30.csv
+castor,Castor,B128,1,4.529132952,3.010951386,7.540084338,0.4929046630859,1.188436,516848,binary-qafold/results/server/m30.csv
+castor,Castor,B128,2,4.526708553,2.969352553,7.496061106,0.4929046630859,1.177607,516848,binary-qafold/results/server/m30.csv
+castor,Castor,B128,3,4.525871014,3.042265639,7.568136653,0.4929046630859,1.189786,516848,binary-qafold/results/server/m30.csv
+castor,Castor,B128,4,4.505760949,3.051264414,7.557025363,0.4929046630859,1.219449,516848,binary-qafold/results/server/m30.csv
+castor,Castor,B128,5,4.503549158,3.049113611,7.552662769,0.4929046630859,1.211868,516848,binary-qafold/results/server/m30.csv
+castor,Castor,B128,6,4.539866806,3.028867512,7.568734318,0.4929046630859,1.203482,516848,binary-qafold/results/server/m30.csv
+binary-hyperfold,Binary HyperFold,B128,1,41.600329149,6.239858797,47.840187946,4.721237182617,18.738146,4950576,paper_results_ccs/generated/trials.csv
+binary-hyperfold,Binary HyperFold,B128,2,41.937805192,6.447616107,48.385421299,4.721237182617,19.605294,4950576,paper_results_ccs/generated/trials.csv
+binary-hyperfold,Binary HyperFold,B128,3,42.258430891,6.424594347,48.683025238,4.721237182617,21.675621,4950576,paper_results_ccs/generated/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,1,2.061887335032,0.3241582070477,2.38604554208,136.0696411133,35.94818804413,142679360,artifact/aligned_baselines/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,2,2.118622520007,0.3226978981402,2.441320418147,136.1933898926,35.70057684556,142809120,artifact/aligned_baselines/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,3,2.205242244992,0.3221301781014,2.527372423094,136.0689086914,36.05295298621,142678592,artifact/aligned_baselines/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,4,2.146996962838,0.3257588380948,2.472755800933,136.0696411133,36.30328201689,142679360,artifact/aligned_baselines/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,5,2.180737361079,0.3273811899126,2.508118550992,136.1933898926,35.50289897248,142809120,artifact/aligned_baselines/trials.csv
+spin-turbo,SPIN-Brakedown Turbo (K = 2¹⁸),bit,6,1.996440930059,0.3302090237848,2.326649953844,136.0689086914,36.54924104922,142678592,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,1,2.506459468976,0.3221373169217,2.828596785897,136.1947631836,45.88372097351,142810560,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,2,2.491778108058,0.3310120780952,2.822790186154,136.0696716309,45.58818484657,142679392,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,3,2.442455315962,0.319357695058,2.76181301102,136.1329345703,46.96867498569,142745728,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,4,2.746645571198,0.3315915088169,3.078237080015,136.1947631836,45.46579904854,142810560,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,5,2.587669878965,0.3217153439764,2.909385222942,136.0696716309,45.94977106899,142679392,artifact/aligned_baselines/trials.csv
+spin-imt,SPIN-Brakedown IMT (K = 2¹⁸),bit,6,2.510872944025,0.3271691398695,2.838042083895,136.1329345703,45.49359483644,142745728,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,1,2.56350408285,1.3755432351,3.93904731795,12.27270507812,17.8008049261,12868864,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,2,2.32604889013,1.34200187284,3.66805076297,12.26837158203,17.4692010041,12864320,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,3,2.24269221397,1.39660757408,3.63929978805,12.27478027344,17.1266740654,12871040,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,4,2.31120275101,1.35929418006,3.67049693107,12.27270507812,17.5306817982,12868864,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,5,2.27052364498,1.3934447642,3.66396840918,12.26837158203,17.3110519536,12864320,artifact/aligned_baselines/trials.csv
+spinfold-passive,SPINFold (K = 2²²),bit,6,2.25379519607,1.34254063503,3.5963358311,12.27478027344,17.7592819091,12871040,artifact/aligned_baselines/trials.csv
+p3-whir,Boolean WHIR,bit,1,6.023793515,18.466260523,24.490054038,0.3672533035278,3.908948,385093,paper_results_ccs/generated/trials.csv
+p3-whir,Boolean WHIR,bit,2,6.433041412,18.326374958,24.75941637,0.3672533035278,3.725358,385093,paper_results_ccs/generated/trials.csv
+p3-whir,Boolean WHIR,bit,3,6.133627169,17.516121512,23.649748681,0.3672533035278,3.70658,385093,paper_results_ccs/generated/trials.csv
+flock,Flock,bit,1,9.013312668,18.738103617,27.751416285,0.6655654907227,4.782278,697896,paper_results_ccs/generated/trials.csv
+flock,Flock,bit,2,9.026648996,18.674968131,27.701617127,0.6655654907227,5.175562,697896,paper_results_ccs/generated/trials.csv
+flock,Flock,bit,3,9.163214015,18.98718146,28.150395475,0.6655654907227,5.534322,697896,paper_results_ccs/generated/trials.csv
+p3-fri,FRI-Binius (94 bits),bit,1,21.388872356,43.571291783,64.960164139,1.907144546509,9.7294,1999786,paper_results_ccs/generated/trials.csv
+p3-fri,FRI-Binius (94 bits),bit,2,21.239074059,44.259207717,65.498281776,1.907144546509,8.729613,1999786,paper_results_ccs/generated/trials.csv
+p3-fri,FRI-Binius (94 bits),bit,3,20.674750581,43.782701631,64.457452212,1.907144546509,9.400289,1999786,paper_results_ccs/generated/trials.csv
+tensor-binius,Binius TensorPCS,bit,1,96.839735577,180.867834119,277.707569696,152.0361328125,4162.5423,159421440,paper_results_ccs/generated/trials.csv
+tensor-binius,Binius TensorPCS,bit,2,96.936830116,179.383598665,276.320428781,152.0361328125,4275.297779,159421440,paper_results_ccs/generated/trials.csv
+tensor-binius,Binius TensorPCS,bit,3,94.140596669,182.344599867,276.485196536,152.0361328125,4208.182412,159421440,paper_results_ccs/generated/trials.csv

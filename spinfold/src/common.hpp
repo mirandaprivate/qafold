@@ -1,9 +1,5 @@
 #pragma once
-// Keep the reference benchmark unchanged. Reuse its field, BLAKE3, sampling
-// primitives, bit/point generator, independently evaluated claim and multiproof.
-#define main reference_pcs_main
-#include "spin_pcs.cpp"
-#undef main
+#include "lanes.hpp"
 #include <fstream>
 #include <numeric>
 #include <unordered_set>
@@ -163,6 +159,84 @@ struct SCTerm {
     V x, a, b;
     F y;
 };
+// Tensor products in the reference driver's LSB-first order. Two small
+// selector tables replace the repeated full-vector expansion passes.
+V selector(Pt z) {
+    if (z.size() < 15)
+        return eq(z);
+    const auto lo = eq(z.first(10)), hi = eq(z.subspan(10));
+    V out(lo.size() * hi.size());
+#pragma omp parallel for schedule(static)
+    for (size_t i = 0; i < hi.size(); ++i) {
+        F *row = out.data() + i * lo.size();
+#if SPINFOLD_LANES
+        const auto scale = splat(hi[i]);
+        for (size_t j = 0; j < lo.size(); j += 4)
+            save4(row + j, mul4(scale, load4(lo.data() + j)));
+#else
+        for (size_t j = 0; j < lo.size(); ++j)
+            row[j] = mul(hi[i], lo[j]);
+#endif
+    }
+    return out;
+}
+
+// Bind the previous challenge and accumulate the next polynomial in the
+// same scan, as in Castor. Each worker owns disjoint quarter positions.
+// Products used only in the sum can be XORed before GF(2^128) reduction.
+template<bool bind> std::pair<F, F> ip_coefficients(PairIP &p, size_t n, F prior) {
+    F s0 = 0, s2 = 0;
+    auto *a = p.a.data(), *b = p.b.data();
+#if SPINFOLD_LANES
+    if (n >= 4) {
+        const Quad r = splat(prior);
+#pragma omp parallel reduction(^ : s0, s2) if (n >= 32768)
+        {
+            RawProduct c{}, q{};
+#pragma omp for schedule(static)
+            for (size_t i = 0; i < n; i += 4) {
+                auto ax = load4(a + i), bx = load4(b + i);
+                auto ay = load4(a + n + i), by = load4(b + n + i);
+                if constexpr (bind) {
+                    ax ^= mul4(r, ax ^ load4(a + 2 * n + i));
+                    bx ^= mul4(r, bx ^ load4(b + 2 * n + i));
+                    ay ^= mul4(r, ay ^ load4(a + 3 * n + i));
+                    by ^= mul4(r, by ^ load4(b + 3 * n + i));
+                    save4(a + i, ax);
+                    save4(b + i, bx);
+                    save4(a + n + i, ay);
+                    save4(b + n + i, by);
+                }
+                const auto u = clprod(ax, bx), v = clprod(ax ^ ay, bx ^ by);
+                c.lo ^= u.lo;
+                c.hi ^= u.hi;
+                q.lo ^= v.lo;
+                q.hi ^= v.hi;
+            }
+            F u[4], v[4];
+            save4(u, reduce4(c));
+            save4(v, reduce4(q));
+            for (unsigned j = 0; j < 4; ++j) {
+                s0 ^= u[j];
+                s2 ^= v[j];
+            }
+        }
+        return {s0, s2};
+    }
+#endif
+#pragma omp parallel for schedule(static) reduction(^ : s0, s2) if (n >= 32768)
+    for (size_t i = 0; i < n; ++i) {
+        if constexpr (bind) {
+            a[i] ^= mul(prior, a[i] ^ a[i + 2 * n]);
+            b[i] ^= mul(prior, b[i] ^ b[i + 2 * n]);
+            a[i + n] ^= mul(prior, a[i + n] ^ a[i + 3 * n]);
+            b[i + n] ^= mul(prior, b[i + n] ^ b[i + 3 * n]);
+        }
+        s0 ^= mul(a[i], b[i]);
+        s2 ^= mul(a[i] ^ a[i + n], b[i] ^ b[i + n]);
+    }
+    return {s0, s2};
+}
 // Sum of dot products, characteristic two. At each round send c0 and c2.
 // g(0)+g(1)=claim fixes c1=claim+c2. The value 2 would equal 0 here.
 SCTerm sc(Channel &ch, F claim, unsigned logn, vector<PairIP> &pairs) {
@@ -176,13 +250,8 @@ SCTerm sc(Channel &ch, F claim, unsigned logn, vector<PairIP> &pairs) {
         F p0 = 0, p2 = 0;
         if (ch.prove)
             for (auto &p : pairs) {
-                F s0 = 0, s2 = 0;
-// Fold the most significant coordinate; no in-place races.
-#pragma omp parallel for reduction(^ : s0, s2) if (n >= 32768)
-                for (size_t i = 0; i < n; ++i) {
-                    s0 ^= mul(p.a[i], p.b[i]);
-                    s2 ^= mul(p.a[i] ^ p.a[i + n], p.b[i] ^ p.b[i + n]);
-                }
+                const auto [s0, s2] = d == 0 ? ip_coefficients<false>(p, n, 0)
+                                              : ip_coefficients<true>(p, n, x.back());
                 p0 ^= s0;
                 p2 ^= s2;
             }
@@ -191,13 +260,11 @@ SCTerm sc(Channel &ch, F claim, unsigned logn, vector<PairIP> &pairs) {
         F r = ch.rand("ip challenge");
         x.push_back(r);
         claim = p0 ^ mul(r, claim ^ p2 ^ mul(p2, r));
-        if (ch.prove)
+        // All other folds are consumed by the next coefficient pass.
+        if (ch.prove && n == 1)
             for (auto &p : pairs) {
-#pragma omp parallel for if (n >= 32768)
-                for (size_t i = 0; i < n; ++i) {
-                    p.a[i] ^= mul(r, p.a[i] ^ p.a[i + n]);
-                    p.b[i] ^= mul(r, p.b[i] ^ p.b[i + n]);
-                }
+                p.a[0] ^= mul(r, p.a[0] ^ p.a[1]);
+                p.b[0] ^= mul(r, p.b[0] ^ p.b[1]);
             }
     }
     std::reverse(x.begin(), x.end());
@@ -227,11 +294,10 @@ V fused(Pt lo, Pt hi) {
     return v;
 }
 // The published Turbo distance table lists only even exponents 14..26.
-// The benchmark also measures K=2^23, with distance explicitly conditional.
+// PacketRs8T64 also accepts other sizes, which the finite theorem does not cover.
 constexpr bool listed_size(unsigned l) { return l >= 14 && l <= 26 && l % 2 == 0; }
-constexpr bool enabled_size(unsigned l) { return listed_size(l) || l == 23; }
 size_t message_size(unsigned l) {
-    check(enabled_size(l), "unsupported Turbo SPIN profile");
+    check(listed_size(l), "length outside the finite Turbo SPIN distance table");
     return bit(l);
 }
 struct Profile {

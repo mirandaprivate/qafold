@@ -1,6 +1,4 @@
 {"mle_reduction_bytes":7344,"log_k":22,"case":0,"all_outputs":8388608,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"3f2173734f80996e4c3ecd2f17bede28"}
 {"mle_reduction_bytes":7344,"log_k":22,"case":1,"all_outputs":8388608,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"00000000000000000000000000000000"}
-{"mle_reduction_bytes":9888,"log_k":23,"case":0,"all_outputs":16777216,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"893cfddf3227effe3ba8ecee2a645720"}
-{"mle_reduction_bytes":9888,"log_k":23,"case":1,"all_outputs":16777216,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"00000000000000000000000000000000"}
 {"mle_reduction_bytes":9552,"log_k":24,"case":0,"all_outputs":33554432,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"986d4480d550ae610394becca91f244e"}
 {"mle_reduction_bytes":9552,"log_k":24,"case":1,"all_outputs":33554432,"equal":true,"prefix":true,"transpose":true,"sparse":true,"mle":"00000000000000000000000000000000"}

@@ -1,125 +1,60 @@
-# What the comparisons establish
+# Comparison methods
 
-The [comparison table](generated/comparison.md) lists all input representations together. It is a cost comparison across implementations. Protocols use different fields, proof accounting, setup costs, degrees of parallelism and error budgets. A low time on a binary input does not establish the cost of opening the same Mersenne-127 polynomial.
+[Full results](../artifact/pcs_comparison/README.md) · [Revisions](revisions.json) · [Lockfiles](locks.json) · [Reference checks](generated/reference-check.csv)
 
-## How we picked the baselines
+We match the unencoded payload where possible. A 16 GiB input holds
+2³⁰ M127 or 128-bit binary elements, 2³² 32-bit symbols or 2³⁷ bits.
+The table reports the native evaluation claim and worker budget for
+each implementation. Published measurements are used for reference checks.
+The local timings come from the listed trial records.
 
-We looked for public code for multilinear polynomial commitments from general codes, folding and code switching, and for binary polynomial commitments that can process the same input volume. We also retain related workloads explicitly labeled as such. This is a scoped comparison. It does not cover all elliptic-curve, pairing, trusted-setup, zero-knowledge, lattice or hardware-specific protocols.
-
-Three levels of evidence serve different purposes.
-
-1. Matched local drivers isolate implementation choices. QAFold, the direct Ligero-style QA openings, Quasar, Brakedown and the local BaseFold use the same deterministic input and a checked change of evaluation coordinates.
-2. Author releases keep native parameters, representations and API boundaries. We check raw records against upstream data where available. Published measurements never replace missing local trials.
-3. Archived measurements, fitted costs at unavailable sizes and partial interfaces carry their own labels. The SPIN-Brakedown comparison uses the authors' encoders and a separate implementation of their PCS protocol. We retain the authors' single-core records for an explicit check at 512 MiB.
-
-## Fairness and limits
-
-- Each fresh parallel job can use the same 32 physical cores on two Intel Xeon Gold 6342 sockets. We pin the observer separately. A serial phase can use one of those cores. Flock and BitZ can have more than 32 operating-system threads. Flock has worker pools and hash helpers. The CPU mask limits how many can execute at once. The [LaBinius entry point](https://github.com/osdnk/labinius/blob/96b57f724fc15c8e40495015c01dc3e6d8dfe595/crates/bench/src/bin/labinius.rs#L43-L47) calls [a single-CPU affinity routine](https://github.com/osdnk/labinius/blob/96b57f724fc15c8e40495015c01dc3e6d8dfe595/crates/bench/src/lib.rs#L12-L24). BENCH_CPU selects the CPU index and defaults to 3. Historical DeepFold uses one native worker. Check [processes.csv](generated/processes.csv) for wall time, CPU use and peak sampled memory.
-- The host was shared. Pinning the jobs does not reserve caches, memory bandwidth or sibling hardware threads. Our jobs are serialized. Where host counters are available, the records show activity on sibling hardware threads during each process. No hardware correction is applied to a time. We repeat the entire rotation of eight local implementations to check sensitivity, and report both blocks in [diagnostic-comparison.csv](generated/diagnostic-comparison.csv). The low-activity rule depends only on aggregate host counters and time coverage. It never selects a single implementation or trial from a different block.
-- QAFold computes the claimed value in its opening. Some APIs take the value as a separate input. The local controls preserve this boundary and also give the cost with separate evaluation included. Claim preparation for Flock is part of its reported opening. Input generation, reusable public setup, separate parsing and serialization are outside the main prover timer. A native API can include internal encoding or transcript work.
-- Each new QAFold, Ligero-QA and Quasar measurement checks one proof once, with no verifier-only warmup. Other implementations retain their native semantics. A timer for repeated checks of a resident proof is a different workload. Figure 2 labels each median. The [plot data](generated/pcs-m127.csv) retain the minimum and maximum observed prover times for each implementation. These are descriptive ranges.
-- Sampling targets, list-decoding assumptions, commitment hashes, transcript primitives, challenge fields and proof-of-work policies differ. A 100-bit sampling target does not imply 100-bit security of a composed protocol. The FRI-Binius Boolean API accepts a 94-bit opening request here. Archived FACS uses 95 sampling bits. None of the results includes a general-purpose zero-knowledge conversion.
-- When the protocol is a complete multilinear evaluation, we exclude the reusable commitment from opening bytes whenever the interface separates it. The CSV records the native convention and, when available, the serialized byte count. No terminal accumulator witness is charged as a FACS proof.
-
-## Mersenne-127 controls
+## Mersenne-127 and field controls
 
 | Scheme | Driver and comparison boundary |
-|---|---|
-| QAFold | Merged opening including generator checks and Decide. BLAKE3, t = 64, direct interleaving and rate 1/2 at every level. The artifact rechecks all five query budgets, parses a canonical proof and requires acceptance. |
-| [Ligero](https://doi.org/10.1145/3133956.3134104) with QA code | Local direct opening. BLAKE2s is the reference. The buffered BLAKE3 path changes hashing and row serialization. Owned input avoids an extra input copy. Fused streams the encoded rows to BLAKE3. All three BLAKE3 paths must match the commitment, proof digest and bytes. The direct control has a different matrix shape from QAFold. |
-| [Brakedown](https://doi.org/10.1007/978-3-031-38545-2_7) | Local BLAKE2s benchmark with 512 columns, 2²¹ message rows and 3,293 samples. One sparse layer and a Circle-RS base. Figure 3 of the paper ends at 2²⁹. Its 64-thread row gives 38.8 s for Commit and 2.05 s for Open. A [separate 32-thread run](https://github.com/jjllzhang/pcs-bench/blob/9c62b83905ef2773300278c6a727c7f3cf64ece9/results/brakedown.csv) at 2³⁰ gives 19.53 s total on Goldilocks with BLAKE3 and a different rate. Those 8 GiB measurements cannot be substituted for our 16 GiB M127 experiment. |
-| [Quasar](https://eprint.iacr.org/2026/1839) | Table 4 ends at 2²⁹. The local 2³⁰ case uses 256 rows, 492 QA queries and 249 BaseFold queries with inverse rate 2. We use a four-symbol base message. The two-symbol local configuration failed its correctness check. The cached variant moves public tables to setup and parallelizes the sums. Its proof and commitment must match the ordinary variant. |
-| [BaseFold](https://doi.org/10.1007/978-3-031-68403-6_5) | Local M127 backend, rate 1/2, 64-symbol RS base, 740 queries, inline 32-byte digests, shared immutable setup and owned state. The original evaluation mainly uses 16 cores. The [independent 32-thread benchmark](https://github.com/jjllzhang/pcs-bench/blob/9c62b83905ef2773300278c6a727c7f3cf64ece9/results/basefold.md) uses a different backend and omits 2³⁰ for memory reasons. |
-| [HyperFold](https://eprint.iacr.org/2026/3506) and BEEP | [jjllzhang/HyperFold](https://github.com/jjllzhang/HyperFold/tree/695f84b0eaf5ccc8bb6f080efdb3173c622f30f8). For each M127 QA/RS and BEEP combination, the fastest published C + O among the six released profiles at 2³⁰ selects r = 8 and c = 2. We run the specialized matrix profile with BEEP min where applicable. The program times memory release separately. |
-| [Gust](https://eprint.iacr.org/2026/3570) | [jjllzhang/Gust](https://github.com/jjllzhang/Gust/tree/1084f80bb7c3a4d5ebf55df4790f984d7bc3fe58). P8-QA for M127 and Add-RS for Binary128. We use the default strategy, deduplicated verification, zero grinding and both fixed and inflated schedules. The released parameter grids stop at 2²⁸. Our 2³⁰ rows are projections. The driver supplies a precomputed claim. At 2²⁸ the authors report a 10.4-fold size reduction and a 5.61-fold verifier speedup over their M127 BaseFold baseline. The 2³⁰ estimates here cannot validate those ratios at 2²⁸. The [upstream byte formula](https://github.com/jjllzhang/Gust/blob/1084f80bb7c3a4d5ebf55df4790f984d7bc3fe58/src/bin/benchmark.rs#L761) includes the commitment only for M127. We remove it there. Public parameters can change abruptly across profiles. In `trials.csv`, `public_parameter_bytes` and `process_pp_setup_s` refer to one process. Multiple trials in that process share the setup. The projected prover time excludes it. |
+| --- | --- |
+| QAFold | [M127 implementation](../brakefold/src/qafold/). BLAKE3, t = 64, direct interleaving and rate 1/2 throughout. One recursive opening includes the generator checks. |
+| [Ligero](https://doi.org/10.1145/3133956.3134104) with QA code | 2,048 columns and 463 queries. The text compares BLAKE2s, buffered BLAKE3, owned input and the shared WHT kernels. The shared-kernel measurement supplies the main control. |
+| [Brakedown](https://doi.org/10.1007/978-3-031-38545-2_7) | 512 columns, 2²¹ message rows, 3,293 samples, one sparse layer and a Circle-RS base. |
+| [Quasar](https://eprint.iacr.org/2026/1839) | 256 rows, 492 QA and 249 BaseFold queries, BLAKE3 and rate 1/2. The BaseFold encoder computes points on demand. |
+| [BaseFold](https://doi.org/10.1007/978-3-031-68403-6_5) | Standalone M127 backend with a 64-symbol RS base, rate 1/2 and 740 queries. |
+| [HyperFold](https://eprint.iacr.org/2026/3506) and BEEP | [jjllzhang/HyperFold](https://github.com/jjllzhang/HyperFold/tree/695f84b0eaf5ccc8bb6f080efdb3173c622f30f8). QA and RS, each with and without BEEP. The released profiles select r = 8 and c = 2. Setup, memory release and standalone serialization are outside the sum of Commit and Open. |
+| [Gust](https://eprint.iacr.org/2026/3570) | [jjllzhang/Gust](https://github.com/jjllzhang/Gust/tree/1084f80bb7c3a4d5ebf55df4790f984d7bc3fe58). P8-QA over M127 and Add-RS over Binary128, with fixed and inflated schedules. The 2³⁰ rows are projections from 2²⁴, 2²⁶ and 2²⁸. |
 
-### Direct checks against the original figures
+## Packed and binary inputs
 
-[reference-check.csv](generated/reference-check.csv) compares like statistics. The HyperFold paper uses arithmetic means and commitment-inclusive sizes on a 32-thread EPYC 9754. We compare each three-run mean and the full byte count to Table 4 and separately to the released profile CSV. We keep the small differences between the BEEP paper numbers and the CSV. All four commitment-inclusive byte counts agree exactly with the selected released rows. Single-instance tables here use medians and opening-only bytes.
+| Scheme | Driver and comparison boundary |
+| --- | --- |
+| [Flock](https://eprint.iacr.org/2026/1329) | [succinctlabs/flock](https://github.com/succinctlabs/flock/tree/d5050a6baaccec3270c0609dd74c9f8d75dd5f24). One Boolean table. The Fast profile reuses the folded vector and omits a separate evaluation oracle. |
+| [Original Binius](https://eprint.iacr.org/2023/630) | [IrreducibleOSS/binius](https://github.com/IrreducibleOSS/binius/tree/0c8c49b5cf7145949d5cbd4a237cda736c0dd1d3). TensorPCS opens one packed Boolean table. The measurement excludes the Merkle cap. |
+| Boolean [WHIR](https://doi.org/10.1007/978-3-031-91134-7_8) and [FRI-Binius](https://eprint.iacr.org/2024/504) | [Plonky3](https://github.com/Plonky3/Plonky3/tree/0d803737b681774186cd283b1fd2d8e493655c82). The WHIR profile uses 16 grinding bits. The FRI-Binius profile targets 94 bits. |
+| Castor | [jjllzhang/Castor](https://github.com/jjllzhang/Castor/tree/590ca8f954c5a9224c10f92308b0faea9e8a18d8). [Binary-QAFold](../binary-qafold/README.md) shares the commitment and evaluation point. We subtract the 17,952-byte initial commitment from each proof. |
+| Binary HyperFold | [jjllzhang/binary-hyperfold](https://github.com/jjllzhang/binary-hyperfold/tree/1e1a2edc1c888dcc9a199ee42397ba65d8731daf). The reference profile selects 2,001 queries. Its 4,951,104 bytes include a 528-byte commitment. The analytic profile is reported separately. |
+| [SPIN–Brakedown](https://eprint.iacr.org/2026/2317) | [Public encoder](https://github.com/ladnir/spin_codes/tree/bac3385df939a3fc2842229c6993d1c80c24c6b9/spin). The two public SPIN encoders run with our PCS driver at K = 2¹⁸. [SPINFold](../spinfold/README.md) uses Turbo at K = 2²². The 512 MiB calibration uses one worker and K = 2¹⁶. |
+| [BitZ](https://eprint.iacr.org/2026/2141) | [albert-garreta/BitZ-PoC](https://github.com/albert-garreta/BitZ-PoC/tree/0648220b59dc41359e9d8c2146ee56ab1b740535). One-bit integer input. The released parameters stop at exponent 35. Use 31, 33 and 35 for the fit. |
+| [LaBinius](https://eprint.iacr.org/2026/2103) | [osdnk/labinius](https://github.com/osdnk/labinius/tree/96b57f724fc15c8e40495015c01dc3e6d8dfe595). One core. We fit the clear and bit-dropping variants separately at exponents 20, 22 and 24. The target is 2³⁷ / 162 symbols. Each stage uses a ten-run median. |
+| [Ligerito](https://eprint.iacr.org/2025/1187) | [bcc-research/Ligerito.jl](https://github.com/bcc-research/Ligerito.jl/tree/9a0d3a3b9d8217b3c07ba830884bc9e361fba1b5). Julia 1.11.2 and 32 threads. Encoding proof for 2³⁰ 128-bit symbols. |
+| Binius64 | [Pinned trace implementation](https://github.com/binius-zk/binius64/tree/a41ff589ad23ed6e158e997c0ba85ede777fdce8). Trace proof with 128 planes of length 2³⁰. The count includes the commitment. |
+| [Bolt](https://doi.org/10.1007/978-3-032-35424-2_14) | [bcc-research/bolt-rs](https://github.com/bcc-research/bolt-rs/tree/3832e47b24e7b3e10525c9c5bcfc1cfe66d525f2). CPU BLAKE3 Commit only, with 128 columns of 2²⁵ 32-bit symbols. The two release paths are bolt-xor and bolt32. |
+| [Blaze](https://doi.org/10.1007/978-3-031-91134-7_5) | Packed 64-bit words. The driver lacks a proof acceptance check, so the estimate omits verification. |
 
-Section 4.2 and Figure 2 of Quasar use ten-run averages, 32 CPU threads and M127. At 2²⁹ the reported 512.80 ms measures GPU commitment only. The CPU opening curve at that input is well below either local Open timer at 2³⁰. The smaller size, different implementation and different hardware prevent a like-for-like check. We cannot attribute the gap to input length alone. We report both local control paths to make that uncertainty visible.
+## Other fields and workloads
 
-Which costs reproduce depends on the metric. Our four HyperFold means are 16.7% to 19.4% lower than Table 4. Binary HyperFold is 5.4% higher than its release data and Castor is 32.6% lower. For Sift and ReedWeave all four median prover times are within 4.3% of the corresponding published CPU results. The Sift verifier differences are below 1%. ReedWeave's verification medians are 49.9% and 55.4% higher. The discrepancy matters even though the proof sizes are close. The LaBinius comparison at smaller input sizes below has a larger timing discrepancy.
+- [Sift](https://eprint.iacr.org/2026/3544) and [ReedWeave](https://eprint.iacr.org/2026/2147)
+  use 8 GiB of Goldilocks elements. Sift proves a multilinear evaluation at rates
+  1/2 and 1/4. The two ReedWeave variants open a univariate polynomial and count
+  the commitment. Sift averages 100 checks. ReedWeave uses 32 after a warmup.
+- [BrakingBase](https://doi.org/10.1007/978-981-95-5116-3_14) uses M127.
+  [Zeromorph](https://eprint.iacr.org/2023/917) uses FFT128 with FRI. Both use
+  exponents 22, 24 and 26. [DeepFold](../artifact/optional-deepfold/README.md)
+  uses one native worker and Goldilocks. Its fit and Blaze's use 24, 26 and 28.
+  WHIR uses 24 GiB of Field192 elements.
+- [FACS](https://doi.org/10.1007/978-3-032-35424-2_19) uses 95-bit sampling.
+  The paper includes Decide time. The size covers the reduction proof and
+  excludes the terminal accumulator witness.
+- TensorSwitch and Lightning report modeled communication. Lightning
+  uses 8 GiB of 64-bit integers and a resident codeword.
 
-These checks compare implementations on different machines. Matching a byte count cannot prove that two implementations have identical security or memory behavior.
-
-## Equal volume and binary interfaces
-
-We match the unencoded payload. 2³⁰ × 16 bytes = 2³⁴ bytes = 16 GiB = 16,384 MiB = 2³⁷ bits. A multilinear polynomial on 37 Boolean coordinates and a polynomial on 30 coordinates over 128-bit binary symbols are different evaluation problems. We never multiply a 2³⁰-bit timing by 128 and call the result a measurement.
-
-| Implementation | What is timed and what can be compared |
-|---|---|
-| [Flock](https://eprint.iacr.org/2026/1329) | [succinctlabs/flock](https://github.com/succinctlabs/flock/tree/d5050a6baaccec3270c0609dd74c9f8d75dd5f24). This is the PCS for one Boolean table. The paper's M4 Max application results use 10 performance cores and cover computation proofs. For the released Fast profile, the preset list ends at m = 35. We check that the author's generator reproduces the m = 35 file byte for byte, generate m = 37 with the same code and register that parameter file in a disposable checkout. This is a generated profile. |
-| [Original Binius](https://eprint.iacr.org/2023/630) | [IrreducibleOSS/binius](https://github.com/IrreducibleOSS/binius/tree/0c8c49b5cf7145949d5cbd4a237cda736c0dd1d3) paired with [Plonky3/Plonky3](https://github.com/Plonky3/Plonky3/tree/72936761d42846bd455235de09d58055eaa78c34). This is the parent of [the commit removing TensorPCS](https://github.com/IrreducibleOSS/binius/commit/a39b80a62da9b55787f84382504b547bf8bec01f). We adapt the Rust Step trait signature for the pinned compiler and exclude unused tracing integrations. The original TensorPCS source is hashed. We use packed bits, a rate-1/4 code over a 16-bit alphabet, 128-bit challenges and Grøstl. A split evaluation supplies the value independently of the opening. The driver compares native component lengths with the declared opening size and checks rejection after changing the value. |
-| Boolean [WHIR](https://doi.org/10.1007/978-3-031-91134-7_8) and [FRI-Binius](https://eprint.iacr.org/2024/504) | [Plonky3](https://github.com/Plonky3/Plonky3/tree/0d803737b681774186cd283b1fd2d8e493655c82). Both receive the same packed input and a single point, use a Keccak transcript, produce a claimed value, check the opening and reject a changed value. Both use rate 1/2. Boolean WHIR uses a 100-bit setting and 16 bits of query grinding. The FRI-Binius constructor rejects a 100-bit request and reports a maximum of 94 bits. We use 94 and zero grinding. The [configuration receipt](data/boolean.json) preserves both decisions. Peak sampled RSS across the three measured processes was about 58 GiB for Boolean WHIR and 327 GiB for FRI-Binius, although both inputs are 16 GiB. The [independent Boolean rows](https://github.com/jjllzhang/pcs-bench/blob/9c62b83905ef2773300278c6a727c7f3cf64ece9/results/fri-binius.md) end at 2³⁰ **bits**, 1/128 of the requested volume. |
-| Castor | [jjllzhang/Castor](https://github.com/jjllzhang/Castor/tree/590ca8f954c5a9224c10f92308b0faea9e8a18d8). The released 32-thread 128-bit profile uses r = 5, c = 2. The byte count including the 17,952-byte commitment matches the reference. We compare means with the author CSV. |
-| Binary HyperFold | [jjllzhang/binary-hyperfold](https://github.com/jjllzhang/binary-hyperfold/tree/1e1a2edc1c888dcc9a199ee42397ba65d8731daf). The [benchmark settings](https://github.com/jjllzhang/binary-hyperfold/pull/10) specify 32 threads on an AMD EPYC 9754, primal-dual, c = 2 and 100 bits. The [updated results](https://github.com/jjllzhang/binary-hyperfold/pull/16) use those schedules. For GF(2¹²⁸), r = 8 and μ₀ = 9, this gives 2,001 queries. The default analytic command gives 1,281 and a different byte count. We keep it in [a separate check](generated/diagnostic-comparison.csv). The 4,951,104-byte component count matches the published total. We remove the 528-byte commitment for the table and preserve the serialized opening length separately. |
-| [SPIN–Brakedown](https://eprint.iacr.org/2026/2317) | [Public encoder](https://github.com/ladnir/spin_codes/tree/bac3385df939a3fc2842229c6993d1c80c24c6b9/spin) and [independent C++ PCS driver](drivers/spin/spin_pcs.cpp) following the [protocol appendix](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/pcs.tex). We use IMT (T128S19) and Turbo (PacketRs8T64). See the [same-host measurements and single-worker checks](generated/spin-results.md). Both main rows have 32 workers on 2³⁷ bits. |
-| [BitZ](https://eprint.iacr.org/2026/2141) | [albert-garreta/BitZ-PoC](https://github.com/albert-garreta/BitZ-PoC/tree/0648220b59dc41359e9d8c2146ee56ab1b740535). One-bit integer coefficients, supplied evaluation, native PCS driver. The [configuration check](https://github.com/albert-garreta/BitZ-PoC/blob/0648220b59dc41359e9d8c2146ee56ab1b740535/src/ligerito_flock/configuration.rs#L124-L133) accepts exponents 20 through 35. The [rejected request](limits/bitz-37-0.log) has no timing in the table. We use 19:12:1, 20:13:1 and 21:14:1 at full density under the default custom:1:4 profile, then project to 2³⁷. The row and column exponents differ by seven in all three runs. A ring evaluation differs from a binary field evaluation. |
-| [LaBinius](https://eprint.iacr.org/2026/2103) | [osdnk/labinius](https://github.com/osdnk/labinius/tree/96b57f724fc15c8e40495015c01dc3e6d8dfe595). We use both public nonrecursive variants and the authors' sizes s through xl. The [table script](https://github.com/osdnk/labinius/blob/96b57f724fc15c8e40495015c01dc3e6d8dfe595/crates/bench/tables.py#L68-L74) selects the smaller total communication for Table 1. It excludes encoding and decoding of the folded witness. Wire-inclusive totals remain in the trials CSV. One 162-bit element is counted logically, independent of memory padding. The target is about 50.6 times the largest released length. At 2²² and 2²⁴ the script selects bit dropping. Both sizes match Table 1 to the reported precision. At 2²⁴, the commitment is 2,430.0 KiB and the opening is 2,927.3 KiB. The sum of measured stage medians is 2.489 s here, versus 0.803 s on the authors' AMD EPYC 9R05. The time gap remains even though both use one core. Both comparisons use measured lengths, independent of the long extrapolation. |
-| [Ligerito](https://eprint.iacr.org/2025/1187) | [bcc-research/Ligerito.jl](https://github.com/bcc-research/Ligerito.jl/tree/9a0d3a3b9d8217b3c07ba830884bc9e361fba1b5). Julia 1.11.2 with 32 threads. The program proves encoding of 2³⁰ 128-bit symbols. It does not take a separate evaluation point. Table 1 in the paper reports its 2³⁰ case over 32-bit symbols on eight M1 performance cores, a 4 GiB input. The authors report 80 s and 420 KiB. Our 16 GiB run uses a different symbol width on a different CPU. The native API exposes no Commit and Open split. |
-| Binius64 | [Pinned trace implementation](https://github.com/binius-zk/binius64/tree/a41ff589ad23ed6e158e997c0ba85ede777fdce8). A trace with 128 bit planes at length 2³⁰. It includes preparation of the trace during Open. Its proof count includes the commitment. |
-| [Bolt](https://doi.org/10.1007/978-3-032-35424-2_14) | [bcc-research/bolt-rs](https://github.com/bcc-research/bolt-rs/tree/3832e47b24e7b3e10525c9c5bcfc1cfe66d525f2). CPU BLAKE3 commitment, 128 columns of length 2²⁵ over 32-bit symbols. Bolt-max and Bolt-min are release paths bolt-xor and bolt32. The released quick benchmark exposes commitment only. The paper uses a different input volume and includes other hardware paths. We do not insert an opening estimate from another implementation. |
-| [Blaze](https://doi.org/10.1007/978-3-031-91134-7_5) | The archived prototype packs 64 bits per word. We project the cost at 2³¹ words. Its driver lacks a verifier acceptance assertion, so we exclude its verifier from the tables and from the error checks. |
-
-## Other fields, historical experiments and exclusions
-
-- [Sift](https://eprint.iacr.org/2026/3544) and [ReedWeave](https://eprint.iacr.org/2026/2147) use Goldilocks and an 8 GiB vector. Sift opens a multilinear evaluation. ReedWeave opens a univariate polynomial. We compare medians with the corresponding raw records in [the released Sift summary](https://github.com/jjllzhang/sift/blob/d98f5edf44b5e7b8741029490b5599bb3387e8ae/results/cap128/summary.json) and [the ReedWeave tree](https://github.com/jjllzhang/ReedWeave/tree/b642ca457471701ec10b52e4610e0d658170721e). Two Sift inverse rates and two ReedWeave regimes are reported. The 2³⁰ reference rows come from release files. The raw ReedWeave communication convention includes the commitment. Sift averages 100 checks per proof. For ReedWeave each proof receives one verifier warmup followed by 32 timed checks. The upstream [UB](https://github.com/jjllzhang/ReedWeave/blob/b642ca457471701ec10b52e4610e0d658170721e/crates/reedweave-ub-bench/src/config.rs#L13) and [JB](https://github.com/jjllzhang/ReedWeave/blob/b642ca457471701ec10b52e4610e0d658170721e/crates/reedweave-jb-bench/src/config.rs#L13) drivers validate parameter dimensions without evaluating the security level of these configurations.
-- [BrakingBase](https://doi.org/10.1007/978-981-95-5116-3_14) uses a retained M127 series through 2²⁶. Its paper describes a 46-core machine. An [independent Goldilocks test](https://github.com/jjllzhang/pcs-bench/blob/9c62b83905ef2773300278c6a727c7f3cf64ece9/results/brakingbase.md) on 32 EPYC threads gives 202.41 s at 2²⁸ and reports insufficient memory at 2³⁰. We fit the M127 series alone. [DeepFold](https://www.usenix.org/conference/usenixsecurity25/presentation/guo-yanpei) uses Goldilocks and reports one native worker. We have a single completed run at 2²⁸. [Zeromorph](https://eprint.iacr.org/2023/917) is the local FRI-backed variant over FFT128. The archived WHIR driver uses Field192. These are separate configurations.
-- [FACS](https://doi.org/10.1007/978-3-032-35424-2_19) uses the terminal check of an accumulated instance. Setup includes generator preprocessing. The archived Brakedown row has one full run. [TensorSwitch](https://doi.org/10.1007/978-3-032-35424-2_11) measures paths and a terminal workload. [Lightning](https://eprint.iacr.org/2026/258) uses two contractions with a resident codeword on the verifier. Neither of the latter two provides a full succinct verifier measurement. Their proof bytes are formulas. We retain the available phase timers.
-- [ListFold](https://eprint.iacr.org/2026/3188) reports single-threaded Python comparisons at smaller sizes over a different field. [ERA](https://eprint.iacr.org/2026/864) and [Flare](https://eprint.iacr.org/2026/1782) provide additional general-code results. The [independent ERA data](https://github.com/jjllzhang/pcs-bench/blob/9c62b83905ef2773300278c6a727c7f3cf64ece9/results/era.csv) give 125.61 s for Commit + Open at 2³⁰ on an EPYC 9754 with 32 threads, using the secp256k1 scalar field. This 32 GiB result is external context and does not enter our local comparison. We have no corresponding local M127 timing series for these systems.
-- Recent release data and paper data can differ. For every measured system the table uses its own records. For every projection the [diagnostics](generated/projection-diagnostics.csv) give its native anchor sizes. A dash marks an unavailable phase. The release does not fill missing phases with zero, convert one-core times to 32-core times, or infer a verification time from a hash count.
-
-## SPINFold and the binary controls
-
-The [measurements](generated/spinfold-results.md) isolate three choices.
-
-- **Generator verification.** The main K = 2²³ implementation and
-  its linear verifier use the same first root, three codes, point and
-  value for each input. The latter directly evaluates both nonterminal
-  generators. SPINFold authenticates four public table claims at each
-  switch. Communication includes their rows, projections and multiproofs.
-- **First message length.** Each 512-bit encoder record processes 512
-  messages at a time. The 16 GiB input gives 32 independent calls at
-  K = 2²³ and 16 at K = 2²⁴. We count workers that finish at least one
-  call. Halving K doubles the first leaf from 1 to 2 KiB and changes
-  the next witness width and table sizes. The comparison measures all
-  these changes together.
-- **First commitment.** Turbo SPIN-Brakedown uses K = 2¹⁸ and a 64 KiB
-  leaf. The matched SPINFold mode uses that exact first commitment.
-  For trial 1, [the equality test](../spinfold/tests/compare_commit.cpp)
-  compares the 32 GiB encoded data and every Merkle node. We also check
-  every paired initial root and evaluation. The openings keep their own
-  transcripts and sampling rules. We report these fresh measurements
-  separately from the original baseline series.
-
-We use the same compiled Turbo SPIN and BLAKE3 libraries, public seeds
-17 and 41, 512-bit records and one encoder workspace per worker on the
-same 32 physical cores. [SPINFold](../spinfold/src/matrix.hpp) assembles
-32 complete leaves per block. The [reference driver](drivers/spin/spin_pcs.cpp)
-streams wide leaves into the hash. SPINFold charges writing and reading
-its proof to the online timers. The reference PCS serializes separately.
-Both exclude independent evaluation and preallocation. All tests run
-on a shared server.
-
-The [finite-size theorem](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/turbo_spin.tex#L42-L77)
-lists K = 2²⁴, 2¹⁸ and 2¹⁴. It omits K = 2²³. We condition the main
-measurement on relative distance above 0.1 at that length. The 100-bit
-sampling estimate concerns one event given sufficient disagreement.
-No run certifies a particular seeded code.
-
-## SPIN implementation and reference data
-
-The [Turbo record](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/turbo_applications_20261117.json) names the SPIN library revision we use and the Hypercat executable spin_pipeline. The [IMT record](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/data/application_results.json) and [source audit](https://github.com/ladnir/spin_codes/blob/bac3385df939a3fc2842229c6993d1c80c24c6b9/research/artifact/APPLICATION_RESULTS.md#pcs-challenge-chronology) identify the challenge order. We found the public encoder, but could not locate the corresponding Hypercat driver. We compare both public encoders at one revision. The newer 0.4 library has retired IMT. The [build script](drivers/spin/build.py) verifies the upstream source digest and spells the GCC may_alias attribute as `[[gnu::may_alias]]` for GCC 11. It leaves the encoder algorithms unchanged.
-
-The [IMT profile](https://github.com/ladnir/spin_codes/blob/720d18b10c4280aececbd04dab731cba983613e6/research/paper/finite_certificates.tex#L30-L67)
-uses a binary BCH-derived [256,128] constituent, single-bit routing,
-128-bit groups and 19-bit state updates of the form I + u vᵀ.
-[Turbo](https://github.com/ladnir/spin_codes/blob/bac3385df939a3fc2842229c6993d1c80c24c6b9/spin/RS8.md#L25-L48)
-uses eight RS[8,4] rows over GF(16), eight randomized 32-bit columns,
-four-bit packets, 64-bit groups and invertible 22-bit state updates.
-SPINFold uses the latter profile.
-
-On the reference host the entry point uses 512-bit packed records, one encoder workspace per worker and the authors' rate-1/2 generator. It computes a standard BLAKE3 hash per column, then commits to those digests in a binary Merkle tree. The driver binds the parameters, root, point and value before deriving the random testing fold. It absorbs both GF(2¹²⁸) messages before sampling 2,045 columns with replacement. The verifier authenticates the distinct columns, checks the evaluation and checks both folds against the public encoder. This follows the paper's fixed-matrix testing configuration. We make no independent security claim or claim of byte-level compatibility with Hypercat.
-
-The published times use one Ryzen 9 7950X core. At their 512 MiB size, we check the two published shapes on one and 32 Xeon cores. At 16 GiB we retain both dimensions and report the longer row length in the main comparison. Published numbers never enter the measured rows. The time for independently evaluating the Boolean table is separate, as it is in the authors' experiments. The [phase comparison](generated/spin-results.md) includes per-trial sums with this cost. The largest buffer allocations, outer serialization and decoding are outside the corresponding timers.
+The [fit checks](generated/projection-diagnostics.csv) give input sizes
+and errors for predictions at the largest measured size. A missing metric
+is left blank. See the [trial records](generated/trials.csv) for actual
+workers, repetitions and measurement boundaries.

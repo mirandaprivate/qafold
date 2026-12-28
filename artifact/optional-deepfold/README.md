@@ -1,10 +1,9 @@
 # Optional external DeepFold comparison
 
-This directory contains the project-owned benchmark wrapper, preparation code,
-dependency metadata, and upstream file hashes. It does **not** contain the
-DeepFold implementation; the vendored DeepFold source and its `poly-commit`
-path dependency have been omitted from the repository so that DeepFold
-comparisons remain an optional external step.
+The paper uses the [recorded measurements](../../paper_results_ccs/archive/)
+to project DeepFold timings. This directory contains the standalone wrapper,
+dependency metadata and file hashes for building the same comparison
+with a separately obtained copy of the upstream code.
 
 ## Upstream and permission status
 
@@ -74,10 +73,6 @@ cache receipt records both source identities and the wrapper/lockfile hashes.
 The exact integration diff is generated **inside the external cache** as
 `integration.diff`; it is not a bundled upstream source snapshot.
 
-An optional-harness smoke validates a fresh build, not the historical timing
-values. The tool does not rewrite published logs or CSVs, and does not claim
-identical machine conditions or benchmark binaries across runs.
-
 ## Local preparation tests
 
 ```sh
@@ -90,9 +85,3 @@ With the exact external archive, all tests exercise hash validation, repository
 cache rejection, exact integration reconstruction, and rejection of modified
 or augmented source caches. Without it, the two full reconstruction tests are
 explicitly skipped.
-
-## Repository integration status
-
-The three DeepFold path dependencies, feature flag, and `deepfold_experiment`
-binary target have been removed from `poly-commit/Cargo.toml`, and the
-vendored `deepfold/` tree is omitted from the current working checkout.

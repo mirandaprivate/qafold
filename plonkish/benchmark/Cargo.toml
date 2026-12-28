@@ -34,47 +34,14 @@ libc = "0.2"
 default = []
 timer = ["zktools/timer", "halo2_proofs/print-trace", "espresso_subroutines/print-trace", "espresso_hyperplonk/print-trace"]
 
-
-
-
-
-
-
-
-
-
 [[bench]]
 name = "blaze_experiment"
 path = "benches/blaze_experiment.rs"
 harness = false
 
 [[bench]]
-name = "basefold_experiment"
-harness = false
-
-[[bench]]
 name = "zeromorph_fri_experiment"
 harness = false
-
-[[bench]]
-name = "gemini_experiment"
-harness = false
-
-[[bench]]
-name = "brakedown_bench"
-harness = false
-
-[[bench]]
-name = "pcs_bench"
-harness = false
-
-
-
-
-
-
-
-
 
 [[bin]]
 name = "plotter"

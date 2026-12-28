@@ -1,0 +1,668 @@
+--- a/brakefold/Cargo.toml
++++ b/brakefold/Cargo.toml
+@@ -13,30 +12,0 @@
+-
+-[[bench]]
+-name = "experiment_brake"
+-path = "bench/experiment_brake.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_ligero_qa"
+-path = "bench/experiment_ligero_qa.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_qafold_short_nonacc"
+-path = "bench/experiment_qafold_short_nonacc.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_quasar"
+-path = "bench/experiment_quasar.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_tensorswitch"
+-path = "bench/experiment_tensorswitch.rs"
+-harness = false
+-
+-[[bench]]
+-name = "experiment_facs"
+-path = "bench/experiment_facs.rs"
+-harness = false
+@@ -79,0 +50,5 @@
++
++[[bench]]
++name = "experiment_basefold_n30"
++path = "bench/experiment_basefold_n30.rs"
++harness = false
+--- /dev/null
++++ b/brakefold/bench/experiment_basefold_n30.rs
+@@ -0,0 +1,251 @@
++use std::{
++    borrow::Borrow,
++    time::Instant,
++};
++
++use ark_crypto_primitives::{
++    crh::CRHScheme,
++    sponge::{Absorb, CryptographicSponge, FieldElementSize},
++};
++use ark_ff::{
++    fields::{Fp128, MontBackend, MontConfig},
++    PrimeField,
++};
++use ark_serialize::CanonicalSerialize;
++use ark_std::rand::{rngs::StdRng, RngCore, SeedableRng};
++use blake2::Blake2s256;
++use digest::Digest;
++#[cfg(feature = "parallel")]
++use rayon::prelude::*;
++
++#[derive(MontConfig)]
++#[modulus = "170141183460469231731687303715884105727"]
++#[generator = "7"]
++struct Mersenne127Config;
++
++type Fr = Fp128<MontBackend<Mersenne127Config, 2>>;
++
++#[derive(Clone, Debug, Default)]
++struct BenchSponge {
++    state: Vec<u8>,
++    counter: u64,
++    squeezing: bool,
++}
++
++impl BenchSponge {
++    fn squeeze_block(&mut self) -> Vec<u8> {
++        if !self.squeezing {
++            let mut hasher = Blake2s256::new();
++            hasher.update(b"ligero-qa-bench-sponge-state");
++            hasher.update((self.state.len() as u64).to_le_bytes());
++            hasher.update(&self.state);
++            self.state = hasher.finalize().to_vec();
++            self.counter = 0;
++            self.squeezing = true;
++        }
++        let mut hasher = Blake2s256::new();
++        hasher.update(b"ligero-qa-bench-sponge-output");
++        hasher.update(&self.state);
++        hasher.update(self.counter.to_le_bytes());
++        self.counter += 1;
++        hasher.finalize().to_vec()
++    }
++}
++
++impl CryptographicSponge for BenchSponge {
++    type Config = ();
++
++    fn new(_: &Self::Config) -> Self {
++        Self::default()
++    }
++
++    fn absorb(&mut self, input: &impl Absorb) {
++        let bytes = input.to_sponge_bytes_as_vec();
++        self.state
++            .extend_from_slice(&(bytes.len() as u64).to_le_bytes());
++        self.state.extend_from_slice(&bytes);
++        self.counter = 0;
++        self.squeezing = false;
++    }
++
++    fn squeeze_bytes(&mut self, num_bytes: usize) -> Vec<u8> {
++        let mut output = Vec::with_capacity(num_bytes);
++        while output.len() < num_bytes {
++            output.extend_from_slice(&self.squeeze_block());
++        }
++        output.truncate(num_bytes);
++        output
++    }
++
++    fn squeeze_bits(&mut self, num_bits: usize) -> Vec<bool> {
++        let bytes = self.squeeze_bytes(num_bits.div_ceil(8));
++        let mut output = Vec::with_capacity(num_bits);
++        for byte in bytes {
++            for bit in 0..8 {
++                if output.len() == num_bits {
++                    return output;
++                }
++                output.push(((byte >> bit) & 1) == 1);
++            }
++        }
++        output
++    }
++
++    fn squeeze_field_elements<F: PrimeField>(&mut self, num_elements: usize) -> Vec<F> {
++        let num_bytes = (F::MODULUS_BIT_SIZE as usize).div_ceil(8);
++        (0..num_elements)
++            .map(|_| F::from_le_bytes_mod_order(&self.squeeze_bytes(num_bytes)))
++            .collect()
++    }
++
++    fn squeeze_field_elements_with_sizes<F: PrimeField>(
++        &mut self,
++        sizes: &[FieldElementSize],
++    ) -> Vec<F> {
++        sizes
++            .iter()
++            .map(|size| {
++                let bits = match size {
++                    FieldElementSize::Full => F::MODULUS_BIT_SIZE as usize,
++                    FieldElementSize::Truncated(bits) => *bits,
++                };
++                F::from_le_bytes_mod_order(&self.squeeze_bytes(bits.div_ceil(8)))
++            })
++            .collect()
++    }
++}
++
++fn evaluate_row_major_mle(coeffs: &[Fr], n_rows: usize, n_cols: usize, point: &[Fr]) -> Fr {
++    let col_log = n_cols.ilog2() as usize;
++    let col_weights = tensor_vec(&point[..col_log]);
++    let row_weights = tensor_vec(&point[col_log..]);
++    #[cfg(feature = "parallel")]
++    {
++        (0..n_rows)
++            .into_par_iter()
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++    #[cfg(not(feature = "parallel"))]
++    {
++        (0..n_rows)
++            .map(|row| {
++                let row_weight = row_weights[row];
++                (0..n_cols)
++                    .map(|col| coeffs[row * n_cols + col] * row_weight * col_weights[col])
++                    .sum::<Fr>()
++            })
++            .sum()
++    }
++}
++
++fn tensor_vec<F: PrimeField>(values: &[F]) -> Vec<F> {
++    let mut layer = vec![F::one()];
++    for value in values {
++        let mut next = Vec::with_capacity(layer.len() * 2);
++        next.extend(layer.iter().map(|item| *item * (F::one() - *value)));
++        next.extend(layer.iter().map(|item| *item * *value));
++        layer = next;
++    }
++    layer
++}
++
++// Added only to the disposable copies of the local comparison drivers.
++// The input is the same 2^30-element pseudorandom vector as SHORT_WITNESS=random.
++fn input_n30(quasar_rows: usize) -> (Vec<Fr>, Vec<Fr>, Fr) {
++    use brakefold::qafold_short::{Mersenne127 as Base,ShortBaseField};
++    let n = 1usize << 30;
++    let sample = |rng: &mut StdRng| Fr::from(Base::sample_uniform(rng).to_canonical_u128());
++    let mut witness = vec![Fr::from(0u64); n];
++    witness.par_chunks_mut(1 << 16).enumerate().for_each(|(idx, chunk)| {
++        let mut rng = StdRng::seed_from_u64(0x5141_5241_4e44_4f4d ^ n as u64 ^ idx as u64);
++        for x in chunk { *x = sample(&mut rng); }
++    });
++    let mut rng = StdRng::seed_from_u64(0x504f_494e_542d_5348);
++    let u: Vec<_> = (0..30).map(|_| sample(&mut rng)).collect();
++    // For these fixed points none of the denominators vanishes. Match QAFold's
++    // MSB-first monomial tensor to the Boolean-table MLE in the other drivers.
++    let scale = u.iter().map(|x| *x + Fr::from(1u64)).product();
++    let mut point: Vec<Fr> = u.into_iter().rev().map(|x| x / (Fr::from(1u64) + x)).collect();
++    if quasar_rows > 0 { point.rotate_right(quasar_rows.ilog2() as usize); }
++    (witness, point, scale)
++}
++
++fn report_claim(value: Fr, scale: Fr) {
++    let mut claim = Vec::new();
++    (scale * value).serialize_compressed(&mut claim).unwrap();
++    assert_eq!(claim.len(), 16);
++    println!("monomial_claim={}", claim.iter().map(|x| format!("{x:02x}")).collect::<String>());
++    println!("actual_rayon_workers={}", rayon::current_num_threads());
++}
++// Local BaseFold adapter. Keep each digest inline so the tree does not
++// require billions of separately allocated byte vectors.
++use ark_poly::DenseMultilinearExtension;
++use ark_serialize::CanonicalDeserialize;
++use poly_commit::{PolynomialCommitment,linear_codes::{BasefoldPCS,BasefoldProof}};
++#[derive(Debug,Clone,Default,Eq,PartialEq,Hash,CanonicalSerialize,CanonicalDeserialize)]
++struct Node([u8;32]);
++impl AsRef<[u8]> for Node { fn as_ref(&self) -> &[u8] { &self.0 } }
++impl From<Vec<u8>> for Node {
++    fn from(bytes:Vec<u8>) -> Node { Node(bytes.try_into().expect("32-byte digest")) }
++}
++#[derive(Debug,Clone)]
++struct Leaves;
++impl CRHScheme for Leaves {
++    type Input=Vec<Fr>;
++    type Output=Node;
++    type Parameters=();
++    fn setup<R:RngCore>(_: &mut R) -> Result<(), ark_crypto_primitives::Error> { Ok(()) }
++    fn evaluate<T:Borrow<Vec<Fr>>>(_:&(),input:T) -> Result<Node,ark_crypto_primitives::Error> {
++        let elements=input.borrow();
++        assert_eq!(elements.len(),2);
++        let mut bytes=[0u8;32];
++        for (e,out) in elements.iter().zip(bytes.chunks_exact_mut(16)) {
++            e.serialize_compressed(out)?;
++        }
++        Ok(Node(Blake2s256::digest(bytes).into()))
++    }
++}
++type BF=BasefoldPCS<Fr,DenseMultilinearExtension<Fr>,Leaves>;
++fn main() {
++    let mut rng=StdRng::seed_from_u64(0x424153455f435353);
++    assert_eq!(rayon::current_num_threads(),32);
++    let timer=Instant::now();
++    // Both keys returned by trim are exact clones of pp. Borrow one immutable
++    // copy of the random setup tables across commitment, proof and verification.
++    let pp=BF::setup(30,Some(30),&mut rng).unwrap();
++    let setup=timer.elapsed().as_secs_f64();
++    assert_eq!((pp.num_vars,pp.log_rate,pp.basecode_rounds,pp.num_rounds,pp.num_verifier_queries,pp.rs_basecode),
++               (30,1,6,24,740,true));
++    println!("setup_s={setup:.9}");
++    let (witness,point,scale)=input_n30(0);
++    let eval_start=Instant::now();
++    let y=evaluate_row_major_mle(&witness,1<<15,1<<15,&point);
++    println!("claim_prepare_s={:.9}",eval_start.elapsed().as_secs_f64());
++    report_claim(y,scale);
++    let timer=Instant::now();
++    let (cm,state)=BF::commit_evaluation_vec(&pp,"f".to_owned(),witness,30).unwrap();
++    let c=timer.elapsed().as_secs_f64();
++    assert_eq!(cm.commitment().codeword_len,1usize<<31);
++    println!("commit_s={c:.9}");
++    let timer=Instant::now();
++    let proof=BF::open_owned_state(&pp,cm.commitment(),point.clone(),state).unwrap();
++    let o=timer.elapsed().as_secs_f64();
++    println!("open_s={o:.9}");
++    let mut bytes=Vec::new();
++    proof.serialize_compressed(&mut bytes).unwrap();
++    let mut reader=&bytes[..];
++    let proof=BasefoldProof::<Fr,Leaves>::deserialize_compressed(&mut reader).unwrap();
++    assert!(reader.is_empty());
++    let mut sponge=BenchSponge::default();
++    let timer=Instant::now();
++    let ok=BF::check(&pp,[&cm],&point,[y],&proof,&mut sponge,None).unwrap();
++    let v=timer.elapsed().as_secs_f64();
++    assert!(ok);
++    println!("BASEFOLD_N30,{setup:.9},{c:.9},{o:.9},{v:.9},{},{},{}",bytes.len(),blake3::hash(&bytes),ok);
++}
+--- a/brakefold/src/qafold/encoding/row_major.rs
++++ b/brakefold/src/qafold/encoding/row_major.rs
+@@ -14,14 +13,0 @@
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn project_rows(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+-    avx512::deferred::project_rows(entries, weights, column_sum)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn project_columns(entries: &[F], weights: &[F], column_sum: bool) -> Vec<F> {
+-    avx512::deferred::project_columns(entries, weights, column_sum)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-#[path = "tiles.rs"]
+-mod tiles;
+@@ -297,20 +282,0 @@
+-}
+-
+-/// A single vector has no outer column parallelism. Keep each final
+-/// 16K-element transform local, including its last three dimensions.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn wht_projection_512(values: &mut [F]) -> Result<(), Error> {
+-    if !values.len().is_power_of_two() || values.len() < 8 || !RowKernel::Avx512.supported() {
+-        return Err(Error::EncodingError);
+-    }
+-    let mut block = values.len();
+-    while block > 16384 {
+-        let lanes = 1usize << (block / 16384).trailing_zeros().min(4);
+-        wht_rows_upper_pass(values, block, lanes, RowKernel::Avx512, true);
+-        block /= lanes;
+-    }
+-    values.par_chunks_exact_mut(block).for_each(|tile| {
+-        // SAFETY: the kernel is available and each worker owns complete lanes.
+-        unsafe { avx512::deferred::transform(tile, 1, None) };
+-    });
+-    Ok(())
+@@ -377 +342,0 @@
+-    tiles: [AtomicU64; 3],
+@@ -385 +350 @@
+-              input_drop: Option<Duration>, encoding_and_drop: Duration) {
++              input_drop: Duration, encoding_and_drop: Duration) {
+@@ -390,15 +355,2 @@
+-        if let Some(input_drop) = input_drop {
+-            eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
+-            eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+-        } else {
+-            eprintln!("[qa-encode-profile] stage=parity_finish scope=wall systematic_input=retained_until_open seconds={:.9}", encoding_and_drop.as_secs_f64());
+-        }
+-        if self.tiles[0].load(AtomicOrdering::Relaxed) > 0 {
+-            eprintln!("[qa-encode-profile] input_initialization_includes=transpose,systematic_hash,low_wht");
+-            for (label, time) in ["middle_wht", "high_wht_scale_wht", "middle_low_wht_and_parity_hash"]
+-                .iter().zip(&self.tiles)
+-            {
+-                eprintln!("[qa-encode-profile] stage={label} scope=wall seconds={:.9}", seconds(time));
+-            }
+-            return;
+-        }
++        eprintln!("[qa-encode-profile] stage=input_drop scope=worker_elapsed overlaps=encoding seconds={:.9}", input_drop.as_secs_f64());
++        eprintln!("[qa-encode-profile] stage=encoding_and_input_drop_joined scope=wall seconds={:.9}", encoding_and_drop.as_secs_f64());
+@@ -729 +681 @@
+-    let mut output = initialize_columns_as_rows(code, message, cols, kernel, |_, _, _| Ok(()))?;
++    let mut output = initialize_columns_as_rows(code, message, cols, kernel)?;
+@@ -751,13 +703 @@
+-    #[cfg(target_arch = "x86_64")]
+-    let tiled = tiles::enabled(code, cols, kernel);
+-    let mut output = initialize_columns_as_rows(
+-        code, &message, cols, kernel, |row, systematic, _parity| {
+-            #[cfg(target_arch = "x86_64")]
+-            if tiled {
+-                tiles::start(_parity);
+-                return on_rows(row, systematic);
+-            }
+-            let _ = (row, systematic);
+-            Ok(())
+-        },
+-    )?;
++    let mut output = initialize_columns_as_rows(code, &message, cols, kernel)?;
+@@ -772,11 +712 @@
+-        || {
+-            #[cfg(target_arch = "x86_64")]
+-            if tiled {
+-                let parity = &mut output[code.message_len() * cols..];
+-                if let Some(profile) = &profile {
+-                    profile.systematic.store(true, AtomicOrdering::Relaxed);
+-                }
+-                return tiles::finish(parity, &code.alphas()[1], &on_rows, profile.as_ref());
+-            }
+-            encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref())
+-        },
++        || encode_initialized_rows_profiled_with(code, cols, &mut output, kernel, &on_rows, profile.as_ref()),
+@@ -786 +716 @@
+-        profile.report(code.message_len(), cols, initialization, Some(input_drop), joined_start.elapsed());
++        profile.report(code.message_len(), cols, initialization, input_drop, joined_start.elapsed());
+@@ -790,111 +719,0 @@
+-}
+-
+-/// Allocate capacity without populating pages. Large allocations request the
+-/// same Linux THP policy as the encoder. There is no fallback cost on failure
+-/// beyond the hint itself. QA_CODEWORD_HUGEPAGES=0 disables the hint.
+-pub fn buffer_with_capacity<T>(capacity: usize) -> Vec<T> {
+-    let mut buffer = Vec::<T>::with_capacity(capacity);
+-    let bytes = capacity * core::mem::size_of::<T>();
+-    // SAFETY: the fresh allocation owns the entire range. The helper reads
+-    // no bytes and only advises complete pages inside that range.
+-    unsafe {
+-        let _ = memory::advise_codeword_hugepages(buffer.as_mut_ptr().cast(), bytes);
+-    }
+-    buffer
+-}
+-
+-fn transpose_tile(
+-    message: &[F],
+-    rows: usize,
+-    cols: usize,
+-    start_row: usize,
+-    first: &mut [std::mem::MaybeUninit<F>],
+-) {
+-    debug_assert_eq!(first.len() % cols, 0);
+-    // Complete four adjacent 16-byte fields before moving to the
+-    // next row. Each source slice is sequential.
+-    for col in (0..cols).step_by(4) {
+-        if col + 4 <= cols {
+-            let i = col * rows + start_row;
+-            let len = first.len() / cols;
+-            let a = &message[i..i + len];
+-            let b = &message[i + rows..i + rows + len];
+-            let c = &message[i + 2 * rows..i + 2 * rows + len];
+-            let d = &message[i + 3 * rows..i + 3 * rows + len];
+-            for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+-                let dst = &mut row[col..col + 4];
+-                dst[0].write(a[j]);
+-                dst[1].write(b[j]);
+-                dst[2].write(c[j]);
+-                dst[3].write(d[j]);
+-            }
+-        } else {
+-            for column in col..cols {
+-                for (j, row) in first.chunks_exact_mut(cols).enumerate() {
+-                    row[column].write(message[column * rows + start_row + j]);
+-                }
+-            }
+-        }
+-    }
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn can_keep_columns(code: &ShortQaCode<F>, cols: usize, kernel: RowKernel) -> bool {
+-    tiles::enabled(code, cols, kernel)
+-        && kernel.supported()
+-        && std::is_x86_feature_detected!("avx512ifma")
+-}
+-
+-/// The input already is the systematic codeword. Transpose each tile into the
+-/// future parity allocation, authenticate its rows, then overwrite just that
+-/// tile with the low WHT. All systematic callbacks finish before parity output.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn encode_parity_with<C>(
+-    code: &ShortQaCode<F>,
+-    message: &[F],
+-    cols: usize,
+-    kernel: RowKernel,
+-    on_rows: C,
+-) -> Result<Vec<F>, Error>
+-where
+-    C: Fn(usize, &[F]) -> Result<(), Error> + Sync,
+-{
+-    let rows = code.message_len();
+-    if !can_keep_columns(code, cols, kernel)
+-        || rows.checked_mul(cols) != Some(message.len())
+-        || rows.checked_mul(2) != Some(code.codeword_len()?)
+-    {
+-        return Err(Error::EncodingError);
+-    }
+-    let profile =
+-        (std::env::var("QA_COMMIT_PROFILE").as_deref() == Ok("1")).then(RowEncodeProfile::default);
+-    let start = profile.as_ref().map(|_| Instant::now());
+-    let mut parity = buffer_with_capacity::<F>(message.len());
+-    let tile_rows = stream_tile_rows(rows, cols);
+-    parity.spare_capacity_mut()[..message.len()]
+-        .par_chunks_mut(tile_rows * cols)
+-        .enumerate()
+-        .try_for_each(|(i, uninit)| {
+-            let offset = i * tile_rows;
+-            transpose_tile(message, rows, cols, offset, uninit);
+-            // SAFETY: transpose_tile initialized all complete rows of this
+-            // disjoint tile. F is Copy and an error leaves parity.len() at 0.
+-            let tile = unsafe {
+-                std::slice::from_raw_parts_mut(uninit.as_mut_ptr().cast::<F>(), uninit.len())
+-            };
+-            on_rows(offset, tile)?;
+-            tiles::start(tile);
+-            Ok::<(), Error>(())
+-        })?;
+-    // SAFETY: all chunks, including the last, have joined successfully.
+-    unsafe {
+-        parity.set_len(message.len());
+-    }
+-    let first = start.map(|t| t.elapsed());
+-    let next = profile.as_ref().map(|_| Instant::now());
+-    tiles::finish(&mut parity, &code.alphas()[1], &on_rows, profile.as_ref())?;
+-    if let (Some(p), Some(init), Some(t)) = (profile, first, next) {
+-        p.systematic.store(true, AtomicOrdering::Relaxed);
+-        p.report(rows, cols, init, None, t.elapsed());
+-    }
+-    Ok(parity)
+@@ -908 +726,0 @@
+-    finalize: impl Fn(usize, &[F], &mut [F]) -> Result<(), Error> + Sync,
+@@ -937 +755 @@
+-            .try_for_each(|(tile_index, (first, second))| {
++            .for_each(|(tile_index, (first, second))| {
+@@ -939,8 +757,8 @@
+-                transpose_tile(message, rows, cols, start_row, first);
+-                second.copy_from_slice(first);
+-                // SAFETY: the loop has written all columns of each row,
+-                // and the two disjoint tiles are owned by this worker.
+-                let first = unsafe { std::slice::from_raw_parts(first.as_ptr().cast::<F>(), first.len()) };
+-                let second = unsafe { std::slice::from_raw_parts_mut(second.as_mut_ptr().cast::<F>(), second.len()) };
+-                finalize(start_row, first, second)
+-            })?;
++                for column in 0..cols {
++                    for row in 0..first.len() / cols {
++                        let value = message[column * rows + start_row + row];
++                        first[row * cols + column].write(value);
++                        second[row * cols + column].write(value);
++                    }
++                }
++            });
+@@ -1080,49 +897,0 @@
+-        }
+-    }
+-
+-    #[cfg(target_arch = "x86_64")]
+-    #[test]
+-    fn deferred_tiles_match_scalar_at_limb_boundaries() {
+-        if !RowKernel::Avx512.supported() {
+-            return;
+-        }
+-        let mut rng = StdRng::seed_from_u64(0x5141_5449_4c45);
+-        let p = (1u128 << 127) - 1;
+-        let raw = [0, 1, (1 << 42) - 1, 1 << 42, (1 << 84) - 1, 1 << 84, p - 2, p - 1];
+-        for log in 6..=12 {
+-            let cols = 32;
+-            let mut v: Vec<_> = (0..cols * (1 << log))
+-                .map(|i| {
+-                    if i % cols >= 24 {
+-                        return F::rand(&mut rng);
+-                    }
+-                    let x = match i % cols / 8 {
+-                        0 => raw[i % 8],
+-                        1 => raw[(i + i / cols) % 8],
+-                        _ if (i / cols) % 2 == 0 => p - 1,
+-                        _ => 0,
+-                    };
+-                    F::new_unchecked(BigInt([x as u64, (x >> 64) as u64]))
+-                })
+-                .collect();
+-            let mut expected = v.clone();
+-            wht_rows(&mut expected, cols, RowKernel::Scalar).unwrap();
+-            if std::is_x86_feature_detected!("avx512ifma") {
+-                let scales: Vec<_> = (0..1 << log)
+-                    .map(|i| if i % 2 == 0 { v[(i / 2) % 8] } else { F::rand(&mut rng) })
+-                    .collect();
+-                let mut reference = expected.clone();
+-                for (row, alpha) in reference.chunks_exact_mut(cols).zip(&scales) {
+-                    for x in row {
+-                        *x *= *alpha;
+-                    }
+-                }
+-                wht_rows(&mut reference, cols, RowKernel::Scalar).unwrap();
+-                let mut fused = v.clone();
+-                // SAFETY: all required AVX-512 features are detected above.
+-                unsafe { avx512::deferred::transform(&mut fused, cols, Some(&scales)) };
+-                assert_eq!(fused, reference, "paired transform log={log}");
+-            }
+-            // SAFETY: CPU features and complete eight-column groups checked above.
+-            unsafe { avx512::deferred::transform(&mut v, cols, None) };
+-            assert_eq!(v, expected, "log={log}");
+@@ -1311,95 +1079,0 @@
+-
+-// Quasar has 256 logical rows. Each of the four 64-wide panels uses
+-// the same low, middle and high butterflies as the current QAFold.
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_project(input: &[F], width: usize, r: &[F], z: &[F]) -> (Vec<F>, Vec<F>) {
+-    avx512::deferred::quasar_project(input, width, r, z)
+-}
+-
+-#[cfg(target_arch = "x86_64")]
+-pub(crate) fn quasar_parity<H, C>(
+-    input: &[F],
+-    scales: &[F],
+-    systematic: &mut [[u8; 32]],
+-    parity_leaves: &mut [[u8; 32]],
+-    hash: H,
+-    combine: C,
+-) -> Result<Vec<F>, Error>
+-where
+-    H: Fn(usize, &[F], &mut [[u8; 32]]) + Sync,
+-    C: Fn([&[[u8; 32]]; 4], &mut [[u8; 32]]) + Sync,
+-{
+-    const LOW: usize = 512;
+-    const PANEL: usize = 64;
+-    const TILE: usize = LOW * PANEL;
+-    let width = scales.len();
+-    if !RowKernel::Avx512.supported()
+-        || !std::is_x86_feature_detected!("avx512ifma")
+-        || !width.is_power_of_two()
+-        || !(1 << 12..=1 << 25).contains(&width)
+-        || width.checked_mul(256) != Some(input.len())
+-        || systematic.len() != width
+-        || parity_leaves.len() != width
+-    {
+-        return Err(Error::EncodingError);
+-    }
+-    let stride = width * PANEL;
+-    let mut parity = buffer_with_capacity::<F>(input.len());
+-    let [a, b, c, d]: [_; 4] = parity.spare_capacity_mut()[..input.len()]
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        systematic.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .enumerate()
+-        .for_each(|(i, (a, b, c, d, out))| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, tile) in [a, b, c, d].into_iter().enumerate() {
+-                let panel = &input[j * stride..(j + 1) * stride];
+-                transpose_tile(panel, width, PANEL, i * LOW, tile);
+-                // SAFETY: transpose_tile initialized this disjoint block in full.
+-                let block =
+-                    unsafe { std::slice::from_raw_parts_mut(tile.as_mut_ptr().cast::<F>(), TILE) };
+-                hash(j, block, &mut partial[j]);
+-                tiles::start(block);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    // SAFETY: every one of the four panels is tiled exactly. No references
+-    // into the spare capacity survive the parallel join.
+-    unsafe {
+-        parity.set_len(input.len());
+-    }
+-    parity
+-        .par_chunks_exact_mut(stride)
+-        .for_each(|panel| tiles::quasar_middle(panel, scales));
+-    let [a, b, c, d]: [_; 4] = parity
+-        .chunks_exact_mut(stride)
+-        .collect::<Vec<_>>()
+-        .try_into()
+-        .unwrap();
+-    (
+-        a.par_chunks_exact_mut(TILE),
+-        b.par_chunks_exact_mut(TILE),
+-        c.par_chunks_exact_mut(TILE),
+-        d.par_chunks_exact_mut(TILE),
+-        parity_leaves.par_chunks_exact_mut(LOW),
+-    )
+-        .into_par_iter()
+-        .for_each(|(a, b, c, d, out)| {
+-            let mut partial = [[[0; 32]; LOW]; 4];
+-            for (j, block) in [a, b, c, d].into_iter().enumerate() {
+-                tiles::start(block);
+-                hash(j, block, &mut partial[j]);
+-            }
+-            combine(partial.each_ref().map(|x| x.as_slice()), out);
+-        });
+-    Ok(parity)
+-}

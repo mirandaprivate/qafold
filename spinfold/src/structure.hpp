@@ -80,9 +80,13 @@ struct Factors {
     size_t k, t;
     vector<Mat22> p, q;
     vector<uint32_t> perm, scalar;
+    // Retain the public plan used for the generator factors so the Turbo
+    // transpose can also expose the two intermediate vectors to the prover.
+    unique_ptr<spin::detail::rs8::Plan> turbo;
     explicit Factors(size_t dimension, uint64_t route = 17, uint64_t inner = 41)
         : k(dimension), t(k / 32), p(t), q(t), perm(k / 2) {
-        spin::detail::rs8::Plan plan(k, route, inner);
+        turbo = make_unique<spin::detail::rs8::Plan>(k, route, inner);
+        auto &plan = *turbo;
         auto &native = plan.certified22Plan.value();
         scalar = move(plan.scalars);
         vector<bool> unique(k / 2);
@@ -103,6 +107,9 @@ struct Factors {
 #pragma omp parallel for
         for (size_t i = 0; i < t; ++i)
             q[i] = inverse22(i + 1 < t ? p[i + 1] : acc);
+        // The adjoint reuses only the public outer map.
+        plan.certified22Plan.reset();
+        decltype(plan.adjoint){}.swap(plan.adjoint);
     }
     // H = I + diag(A P_i) (strictPrefix x I_22) diag(Q_j A^T).
     // Prefix is exclusive. It carries across all packet regions.
@@ -120,12 +127,12 @@ struct Factors {
         }
         return y;
     }
-    V Ht(Pt x) const {
-        check(x.size() == 2 * k, "Ht width");
+    V Ht(V y) const {
+        check(y.size() == 2 * k, "Ht width");
+        const Pt x(y);
         constexpr size_t tile = 256;
         size_t count = (t + tile - 1) / tile;
         vector<State> suffix(count);
-        V y(x.begin(), x.end());
 // The state changes only at epochs touched by the selector. Compute
 // an exclusive suffix of block contributions before parallel expansion.
 #pragma omp parallel for
@@ -150,10 +157,12 @@ struct Factors {
         for (size_t g = 0; g < count; ++g) {
             auto local = suffix[g];
             for (size_t i = std::min(t, (g + 1) * tile); i-- > g * tile;) {
+                // Read the last input used by this step before overwriting
+                // it. The suffix pass has already joined, and tiles are disjoint.
+                auto change = tmatvec(p[i], At(x.subspan(i * 64, 64)));
                 auto state = tmatvec(q[i], local);
                 for (size_t j = 0; j < 64; ++j)
                     y[64 * i + j] ^= select_sum(state, A[j]);
-                auto change = tmatvec(p[i], At(x.subspan(i * 64, 64)));
                 for (size_t c = 0; c < D; ++c)
                     local[c] ^= change[c];
             }

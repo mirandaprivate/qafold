@@ -1,0 +1,538 @@
+--- a/spinfold/src/check_generator.cpp
++++ b/spinfold/src/check_generator.cpp
+@@ -27,63 +26,0 @@
+-// Check all BLAKE3 chunk/parent flags, counters and lane positions
+-// against the reference hasher without changing the PCS transcript.
+-void check_hashes() {
+-    Transcript rng;
+-    constexpr size_t lanes = hash_batch;
+-    Matrix rows(lanes * 64);
+-    rng.draw("hash rows", rows.data(), rows.size() * sizeof(Stripe));
+-    std::array<Digest, lanes> digests;
+-    for (size_t bytes : {64, 128, 256, 512, 1024}) {
+-        const auto *input = reinterpret_cast<const byte *>(rows.data());
+-        hash_full_blocks(input, bytes, digests.data());
+-        for (size_t i = 0; i < lanes; ++i)
+-            check(digests[i] == hash(input + i * bytes, bytes), "batched digest");
+-    }
+-    hash_stripes(rows.data(), lanes, digests.data());
+-    for (size_t i = 0; i < lanes; ++i) {
+-        byte row[4096];
+-        for (size_t j = 0; j < 64; ++j)
+-            std::memcpy(row + j * 64, rows[j * lanes + i].b, 64);
+-        check(digests[i] == hash(row, sizeof(row)), "batched packed digest");
+-    }
+-}
+-
+-// Compare both binary projections with literal row-by-row XORs. Shapes
+-// include asymmetric unit bits to catch row, lane and byte reversals.
+-void check_projections() {
+-    constexpr size_t k = 32, stripes = 3;
+-    Matrix packed(k * stripes);
+-    V l(k), r(stripes * 512);
+-    Transcript rng;
+-    rng.draw("packed witnesses", packed.data(), packed.size() * sizeof(Stripe));
+-    rng.draw("left weights", l.data(), l.size() * sizeof(F));
+-    rng.draw("right weights", r.data(), r.size() * sizeof(F));
+-    for (unsigned t = 0; t < 2; ++t) {
+-        if (t) {
+-            std::fill(packed.begin(), packed.end(), Stripe{});
+-            for (size_t i = 0; i < packed.size(); ++i)
+-                packed[i].b[(i * 11 + 5) % 64] = 1u << (i % 8);
+-        }
+-        V left(r.size()), right(k);
+-        for (size_t j = 0; j < r.size(); ++j)
+-            for (size_t i = 0; i < k; ++i)
+-                if (packed[(j / 512) * k + i].b[(j % 512) / 8] & (1u << (j % 8))) {
+-                    left[j] ^= l[i];
+-                    right[i] ^= r[j];
+-                }
+-        check(bit_left(packed, k, l) == left, "packed left projection");
+-        check(bit_right(packed, k, r) == right, "packed right projection");
+-#if SPINFOLD_GFNI
+-        for (size_t rows : {1, 7, 8, 9, 16, 29, 32}) {
+-            Bytes opened(rows * 64 * stripes);
+-            for (size_t i = 0; i < rows; ++i)
+-                for (size_t j = 0; j < stripes; ++j)
+-                    std::memcpy(opened.data() + (i * stripes + j) * 64, packed[j * k + i].b, 64);
+-            check(packed_bits::sampled(opened, r) == V(right.begin(), right.begin() + rows),
+-                  "GFNI sampled projections");
+-        }
+-        check(packed_bits::left(packed, k, l) == left, "GFNI left projection");
+-        check(packed_bits::right(packed, k, r) == right, "GFNI right projection");
+-#endif
+-    }
+-}
+-
+@@ -157,8 +93,0 @@
+-#if SPINFOLD_LANES
+-        if (p.code.backend() == spin::Backend::Avx512) {
+-            Adjoint shared;
+-            check(shared.apply(f, sel) == p.transpose(sel.dense(p.n)), "shared Turbo adjoint");
+-            check(shared.wh == f.Ht(sel.dense(p.n)), "shared H transpose");
+-            check(shared.w == f.route(shared.wh, true), "shared packet permutation");
+-        }
+-#endif
+@@ -177,2 +105,0 @@
+-        spinfold::check_hashes();
+-        spinfold::check_projections();
+--- a/spinfold/src/common.hpp
++++ b/spinfold/src/common.hpp
+@@ -2 +2,5 @@
+-#include "lanes.hpp"
++// Keep the reference benchmark unchanged. Reuse its field, BLAKE3, sampling
++// primitives, bit/point generator, independently evaluated claim and multiproof.
++#define main reference_pcs_main
++#include "spin_pcs.cpp"
++#undef main
+@@ -162,78 +165,0 @@
+-// Tensor products in the reference driver's LSB-first order. Two small
+-// selector tables replace the repeated full-vector expansion passes.
+-V selector(Pt z) {
+-    if (z.size() < 15)
+-        return eq(z);
+-    const auto lo = eq(z.first(10)), hi = eq(z.subspan(10));
+-    V out(lo.size() * hi.size());
+-#pragma omp parallel for schedule(static)
+-    for (size_t i = 0; i < hi.size(); ++i) {
+-        F *row = out.data() + i * lo.size();
+-#if SPINFOLD_LANES
+-        const auto scale = splat(hi[i]);
+-        for (size_t j = 0; j < lo.size(); j += 4)
+-            save4(row + j, mul4(scale, load4(lo.data() + j)));
+-#else
+-        for (size_t j = 0; j < lo.size(); ++j)
+-            row[j] = mul(hi[i], lo[j]);
+-#endif
+-    }
+-    return out;
+-}
+-
+-// Bind the previous challenge and accumulate the next polynomial in the
+-// same scan, as in Castor. Each worker owns disjoint quarter positions.
+-// Products used only in the sum can be XORed before GF(2^128) reduction.
+-template<bool bind> std::pair<F, F> ip_coefficients(PairIP &p, size_t n, F prior) {
+-    F s0 = 0, s2 = 0;
+-    auto *a = p.a.data(), *b = p.b.data();
+-#if SPINFOLD_LANES
+-    if (n >= 4) {
+-        const Quad r = splat(prior);
+-#pragma omp parallel reduction(^ : s0, s2) if (n >= 32768)
+-        {
+-            RawProduct c{}, q{};
+-#pragma omp for schedule(static)
+-            for (size_t i = 0; i < n; i += 4) {
+-                auto ax = load4(a + i), bx = load4(b + i);
+-                auto ay = load4(a + n + i), by = load4(b + n + i);
+-                if constexpr (bind) {
+-                    ax ^= mul4(r, ax ^ load4(a + 2 * n + i));
+-                    bx ^= mul4(r, bx ^ load4(b + 2 * n + i));
+-                    ay ^= mul4(r, ay ^ load4(a + 3 * n + i));
+-                    by ^= mul4(r, by ^ load4(b + 3 * n + i));
+-                    save4(a + i, ax);
+-                    save4(b + i, bx);
+-                    save4(a + n + i, ay);
+-                    save4(b + n + i, by);
+-                }
+-                const auto u = clprod(ax, bx), v = clprod(ax ^ ay, bx ^ by);
+-                c.lo ^= u.lo;
+-                c.hi ^= u.hi;
+-                q.lo ^= v.lo;
+-                q.hi ^= v.hi;
+-            }
+-            F u[4], v[4];
+-            save4(u, reduce4(c));
+-            save4(v, reduce4(q));
+-            for (unsigned j = 0; j < 4; ++j) {
+-                s0 ^= u[j];
+-                s2 ^= v[j];
+-            }
+-        }
+-        return {s0, s2};
+-    }
+-#endif
+-#pragma omp parallel for schedule(static) reduction(^ : s0, s2) if (n >= 32768)
+-    for (size_t i = 0; i < n; ++i) {
+-        if constexpr (bind) {
+-            a[i] ^= mul(prior, a[i] ^ a[i + 2 * n]);
+-            b[i] ^= mul(prior, b[i] ^ b[i + 2 * n]);
+-            a[i + n] ^= mul(prior, a[i + n] ^ a[i + 3 * n]);
+-            b[i + n] ^= mul(prior, b[i + n] ^ b[i + 3 * n]);
+-        }
+-        s0 ^= mul(a[i], b[i]);
+-        s2 ^= mul(a[i] ^ a[i + n], b[i] ^ b[i + n]);
+-    }
+-    return {s0, s2};
+-}
+@@ -253,2 +179,7 @@
+-                const auto [s0, s2] = d == 0 ? ip_coefficients<false>(p, n, 0)
+-                                              : ip_coefficients<true>(p, n, x.back());
++                F s0 = 0, s2 = 0;
++// Fold the most significant coordinate; no in-place races.
++#pragma omp parallel for reduction(^ : s0, s2) if (n >= 32768)
++                for (size_t i = 0; i < n; ++i) {
++                    s0 ^= mul(p.a[i], p.b[i]);
++                    s2 ^= mul(p.a[i] ^ p.a[i + n], p.b[i] ^ p.b[i + n]);
++                }
+@@ -263,2 +194 @@
+-        // All other folds are consumed by the next coefficient pass.
+-        if (ch.prove && n == 1)
++        if (ch.prove)
+@@ -266,2 +196,5 @@
+-                p.a[0] ^= mul(r, p.a[0] ^ p.a[1]);
+-                p.b[0] ^= mul(r, p.b[0] ^ p.b[1]);
++#pragma omp parallel for if (n >= 32768)
++                for (size_t i = 0; i < n; ++i) {
++                    p.a[i] ^= mul(r, p.a[i] ^ p.a[i + n]);
++                    p.b[i] ^= mul(r, p.b[i] ^ p.b[i + n]);
++                }
+--- a/spinfold/src/lanes.hpp
++++ b/spinfold/src/lanes.hpp
+@@ -2,5 +2 @@
+-// Keep the reference benchmark unchanged. Reuse its field, BLAKE3, sampling
+-// primitives, bit/point generator, independently evaluated claim and multiproof.
+-#define main reference_pcs_main
+-#include "spin_pcs.cpp"
+-#undef main
++#include "common.hpp"
+--- a/spinfold/src/matrix.hpp
++++ b/spinfold/src/matrix.hpp
+@@ -3,2 +2,0 @@
+-#include "bit_matrix.hpp"
+-#include <blake3_impl.h>
+@@ -7,43 +4,0 @@
+-// Like Castor, batch equal-length Merkle inputs across SIMD lanes. The
+-// pinned BLAKE3 backend dispatches at run time. These leaves are unkeyed.
+-// Keep sixteen rows of one chunk in L1 instead of transposing sixteen
+-// complete 4 KiB rows. Each row has its own chunk counter and root.
+-constexpr size_t hash_batch = 16;
+-inline void hash_full_blocks(const byte *source, size_t bytes, Digest *output) {
+-    const byte *ptr[hash_batch];
+-    for (size_t i = 0; i < hash_batch; ++i)
+-        ptr[i] = source + i * bytes;
+-    // Each input is an independent single-chunk hash, including the 64-byte
+-    // concatenation at an application-level Merkle node.
+-    blake3_hash_many(ptr, hash_batch, bytes / BLAKE3_BLOCK_LEN, IV, 0, false,
+-                     0, CHUNK_START, CHUNK_END | ROOT, reinterpret_cast<byte *>(output));
+-}
+-inline void hash_stripes(const Stripe *src, size_t n, Digest *out) {
+-    constexpr size_t B = hash_batch;
+-    alignas(64) byte tile[B][BLAKE3_CHUNK_LEN];
+-    alignas(64) Digest chunks[4][B], halves[2][B];
+-    alignas(64) Digest pair[B][2];
+-    const byte *ptr[B];
+-    for (size_t i = 0; i < B; ++i)
+-        ptr[i] = tile[i];
+-    for (size_t c = 0; c < 4; ++c) {
+-        for (size_t col = 0; col < 16; ++col)
+-            for (size_t i = 0; i < B; ++i)
+-                std::memcpy(tile[i] + 64 * col, src[(16 * c + col) * n + i].b, 64);
+-        blake3_hash_many(ptr, B, 16, IV, c, false, 0, CHUNK_START, CHUNK_END,
+-                         reinterpret_cast<byte *>(chunks[c]));
+-    }
+-    for (size_t i = 0; i < B; ++i)
+-        ptr[i] = reinterpret_cast<const byte *>(pair[i]);
+-    auto parents = [&](const Digest *lo, const Digest *hi, Digest *dst, uint8_t flags) {
+-        for (size_t i = 0; i < B; ++i) {
+-            pair[i][0] = lo[i];
+-            pair[i][1] = hi[i];
+-        }
+-        blake3_hash_many(ptr, B, 1, IV, 0, false, flags, 0, 0, reinterpret_cast<byte *>(dst));
+-    };
+-    parents(chunks[0], chunks[1], halves[0], PARENT);
+-    parents(chunks[2], chunks[3], halves[1], PARENT);
+-    parents(halves[0], halves[1], out, PARENT | ROOT);
+-}
+-
+@@ -176,3 +131,2 @@
+-            constexpr size_t B = hash_batch;
+-            const bool packed = binary && !split && row_B() == 4096;
+-            Bytes tile(packed ? 0 : row_B() * B);
++            constexpr size_t B = 32;
++            Bytes tile(row_B() * B);
+@@ -181,4 +134,0 @@
+-                if (packed) {
+-                    hash_stripes(bits.data() + off, n, nodes.data() + n + off);
+-                    continue;
+-                }
+@@ -207,5 +157,2 @@
+-                if (row_B() <= BLAKE3_CHUNK_LEN && row_B() % BLAKE3_BLOCK_LEN == 0)
+-                    hash_full_blocks(tile.data(), row_B(), nodes.data() + n + off);
+-                else
+-                    for (size_t j = 0; j < B; ++j)
+-                        nodes[n + off + j] = hash(tile.data() + j * row_B(), row_B());
++                for (size_t j = 0; j < B; ++j)
++                    nodes[n + off + j] = hash(tile.data() + j * row_B(), row_B());
+@@ -216,9 +163,3 @@
+-            if (d < hash_batch) {
+-                for (size_t j = d; j < 2 * d; ++j)
+-                    nodes[j] = hash(nodes.data() + 2 * j, 64);
+-                continue;
+-            }
+-#pragma omp parallel for schedule(static) if (d >= 2048)
+-            for (size_t j = d; j < 2 * d; j += hash_batch)
+-                hash_full_blocks(reinterpret_cast<const byte *>(nodes.data() + 2 * j),
+-                                 64, nodes.data() + j);
++#pragma omp parallel for schedule(static) if (d >= 512)
++            for (size_t j = d; j < 2 * d; ++j)
++                nodes[j] = hash(nodes.data() + 2 * j, 64);
+@@ -258 +198,0 @@
+-            Digest pairs[hash_batch][2];
+@@ -261 +201 @@
+-                auto &pair = pairs[end % hash_batch];
++                Digest pair[2];
+@@ -269,9 +209,3 @@
+-                ids[end++] = j / 2;
+-                // A level stays in left-to-right order. The output range
+-                // ends at or before the first unread child.
+-                if (end % hash_batch == 0)
+-                    hash_full_blocks(reinterpret_cast<const byte *>(pairs), 64,
+-                                     h.data() + end - hash_batch);
+-            }
+-            for (size_t j = 0; j < end % hash_batch; ++j)
+-                h[end - end % hash_batch + j] = hash(pairs[j], 64);
++                ids[end] = j / 2;
++                h[end++] = hash(pair, 64);
++            }
+@@ -301,6 +234,0 @@
+-#if SPINFOLD_GFNI
+-    if constexpr (B == 64) {
+-        if (k % 8 == 0 && stripes >= size_t(omp_get_max_threads()))
+-            return packed_bits::left(packed, k, l);
+-    }
+-#endif
+@@ -313,3 +241 @@
+-        // Keep each binary-field element in one native XOR lane. The
+-        // two limbs of a coefficient travel together for each table hit.
+-        alignas(64) __m128i hist[B][256]{};
++        alignas(64) F hist[B][256]{};
+@@ -318,2 +243,0 @@
+-            const auto weight = std::bit_cast<__m128i>(l[i]);
+-#pragma GCC unroll 64
+@@ -321 +245 @@
+-                hist[j][row[j]] ^= weight;
++                hist[j][row[j]] ^= l[i];
+@@ -326 +250 @@
+-                    local[b][s * (8 * B) + 8 * j + std::countr_zero(x)] ^= std::bit_cast<F>(hist[j][a]);
++                    local[b][s * (8 * B) + 8 * j + std::countr_zero(x)] ^= hist[j][a];
+@@ -344,6 +268,8 @@
+-        // Four independent accumulators hide the latency of indexed loads.
+-        __m128i acc[4]{};
+-#pragma GCC unroll 64
+-        for (unsigned j = 0; j < B; ++j)
+-            acc[j % 4] ^= std::bit_cast<__m128i>(d[j][p[j]]);
+-        return std::bit_cast<F>((acc[0] ^ acc[1]) ^ (acc[2] ^ acc[3]));
++        F a = 0, b = 0, c = 0, e = 0;
++        for (unsigned j = 0; j < B; j += 4) {
++            a ^= d[j][p[j]];
++            b ^= d[j + 1][p[j + 1]];
++            c ^= d[j + 2][p[j + 2]];
++            e ^= d[j + 3][p[j + 3]];
++        }
++        return a ^ b ^ c ^ e;
+@@ -356,6 +281,0 @@
+-#if SPINFOLD_GFNI
+-    if constexpr (B == 64) {
+-        if (k && k % 8 == 0 && s && k >= 4096)
+-            return packed_bits::right(packed, k, r);
+-    }
+-#endif
+@@ -402,6 +321,0 @@
+-    if (binary)
+-        check(r.size() % 512 == 0, "bit width");
+-#if SPINFOLD_GFNI
+-    if (binary)
+-        return packed_bits::sampled(rows, r);
+-#endif
+@@ -409,0 +324 @@
++        check(r.size() % 512 == 0, "bit width");
+--- a/spinfold/src/reduction.hpp
++++ b/spinfold/src/reduction.hpp
+@@ -5,24 +4,0 @@
+-// Reuse the two vectors required by the generator proof to form the
+-// adjoint B^T P^T H^T d. The Turbo outer routine reads groups of 256
+-// coordinates at a stride of 260, with four words of padding.
+-struct Adjoint {
+-    V w, wh;
+-    V apply(const Factors &f, const Sparse &d) {
+-        namespace rs = spin::detail::rs8;
+-        const auto &plan = *f.turbo;
+-        static_assert(sizeof(rs::Block) == sizeof(F) && rs::groupStride == 260);
+-        static_assert(alignof(Stripe) >= 64 && sizeof(Stripe) == 4 * sizeof(F));
+-        check(plan.k == f.k && plan.groups * 256 == 2 * f.k, "Turbo adjoint dimensions");
+-        wh = f.Ht(d.dense(2 * f.k));
+-        w = f.route(wh, true);
+-        auto tmp = std::make_unique_for_overwrite<Stripe[]>(plan.scratchBlocks() / 4);
+-#pragma omp parallel for schedule(static)
+-        for (size_t g = 0; g < plan.groups; ++g)
+-            std::memcpy(tmp.get() + (rs::groupStride / 4) * g, &w[g * 256], 256 * sizeof(F));
+-        V result(f.k);
+-        rs::outerFast(reinterpret_cast<const rs::Block *>(tmp.get()),
+-                      reinterpret_cast<rs::Block *>(result.data()), plan);
+-        return result;
+-    }
+-};
+-
+@@ -36 +12 @@
+-        return selector(x);
++        return eq(x);
+@@ -171,2 +147 @@
+-Claims generator(Channel &ch, const Info &info, const Advice *a, const Left &d, Pt y,
+-                 F target, Adjoint adj = {}) {
++Claims generator(Channel &ch, const Info &info, const Advice *a, const Left &d, Pt y, F target) {
+@@ -176,2 +151 @@
+-    auto &[w, wh] = adj;
+-    V r;
++    V w, wh, r;
+@@ -180,5 +154,2 @@
+-        if (w.empty()) {
+-            wh = f->Ht(d.dense(2 * k));
+-            w = f->route(wh, true);
+-        }
+-        check(w.size() == 2 * k && wh.size() == 2 * k, "adjoint dimensions");
++        wh = f->Ht(d.dense(2 * k));
++        w = f->route(wh, true);
+--- a/spinfold/src/route.hpp
++++ b/spinfold/src/route.hpp
+@@ -2,0 +3 @@
++#include "lanes.hpp"
+@@ -20,3 +21 @@
+-    // First-touch all routing arrays in their parallel writers. Every slot is
+-    // assigned before the first round, including the final contraction below.
+-    vector<unique_ptr<F[]>> v;
++    vector<V> v;
+@@ -27 +26 @@
+-            v.emplace_back(std::make_unique_for_overwrite<F[]>(n));
++            v.emplace_back(n);
+@@ -35,2 +34 @@
+-        constexpr size_t chunk = 8192;
+-#pragma omp parallel for collapse(2) schedule(static)
++#pragma omp parallel for
+@@ -38,11 +36,8 @@
+-            for (size_t lo = 0; lo < n; lo += chunk) {
+-                size_t end = std::min(lo + chunk, n);
+-                if (j < pairs) {
+-                    const F a = 1 ^ x[2 * j], b = 1 ^ x[2 * j + 1], ab = mul(a, b);
+-                    const F lut[4] = {ab, ab ^ b, ab ^ a, ab ^ a ^ b ^ 1};
+-                    for (size_t i = lo; i < end; ++i)
+-                        v[j][i] = lut[(f->perm[i] >> (2 * j)) & 3u];
+-                } else {
+-                    for (size_t i = lo; i < end; ++i)
+-                        v[j][i] = 1 ^ x[j + pairs] ^ ((f->perm[i] >> (j + pairs)) & 1u);
+-                }
++            if (j < pairs) {
++                const F a = 1 ^ x[2 * j], b = 1 ^ x[2 * j + 1], ab = mul(a, b);
++                const F lut[4] = {ab, ab ^ b, ab ^ a, ab ^ a ^ b ^ 1};
++                for (size_t i = 0; i < n; ++i)
++                    v[j][i] = lut[(f->perm[i] >> (2 * j)) & 3u];
++            } else {
++                for (size_t i = 0; i < n; ++i)
++                    v[j][i] = 1 ^ x[j + pairs] ^ ((f->perm[i] >> (j + pairs)) & 1u);
+@@ -60,29 +55,2 @@
+-                size_t done = 0;
+-#if SPINFOLD_LANES
+-                // Keep four independent rows in the lanes. The polynomial
+-                // recurrence now needs no cross-lane shifts or padding.
+-                done = n / 4 * 4;
+-                Quad sums[32]{};
+-#pragma omp for schedule(static) nowait
+-                for (size_t i = 0; i < done; i += 4) {
+-                    Quad poly[32];
+-                    poly[0] = load4(&v[0][i]);
+-                    poly[1] = poly[0] ^ load4(&v[0][i + n]);
+-                    for (unsigned j = 1; j < terms; ++j) {
+-                        const Quad a = load4(&v[j][i]), b = a ^ load4(&v[j][i + n]);
+-                        poly[j + 1] = mul4(poly[j], b);
+-                        for (unsigned k = j; k > 0; --k)
+-                            poly[k] = sum4(poly[k], a, poly[k - 1], b);
+-                        poly[0] = mul4(poly[0], a);
+-                    }
+-                    for (unsigned k = 0; k < evals; ++k)
+-                        sums[k] ^= poly[k];
+-                }
+-                for (unsigned k = 0; k < evals; ++k) {
+-                    F x[4];
+-                    save4(x, sums[k]);
+-                    acc[k] = x[0] ^ x[1] ^ x[2] ^ x[3];
+-                }
+-#endif
+-#pragma omp for schedule(static) nowait
+-                for (size_t i = done; i < n; ++i) {
++#pragma omp for schedule(static)
++                for (size_t i = 0; i < n; ++i) {
+@@ -91 +59,2 @@
+-                    F poly[32];
++                    F raw[33]{};
++                    F *poly = raw + 1;
+@@ -95,0 +65,5 @@
++#if SPINFOLD_LANES
++                        Quad ma = splat(a), mb = splat(b);
++                        for (int k = 4 * int((j + 1) / 4); k >= 0; k -= 4)
++                            save4(poly + k, sum4(load4(poly + k), ma, load4(poly + k - 1), mb));
++#else
+@@ -110,0 +85 @@
++#endif
+@@ -133,12 +107,0 @@
+-#if SPINFOLD_LANES
+-            if (n >= 4) {
+-                const Quad t = splat(s);
+-#pragma omp parallel for collapse(2) schedule(static) if (n >= 1024)
+-                for (unsigned j = 0; j < terms; ++j)
+-                    for (size_t i = 0; i < n; i += 4) {
+-                        Quad a = load4(&v[j][i]), b = load4(&v[j][i + n]);
+-                        save4(&v[j][i], a ^ mul4(t, a ^ b));
+-                    }
+-                continue;
+-            }
+-#endif
+--- a/spinfold/src/spinfold.cpp
++++ b/spinfold/src/spinfold.cpp
+@@ -93 +93 @@
+-        V u(w + a), l;
++        V u(w + a);
+@@ -95 +95 @@
+-            l = selector(left);
++            V l = eq(left);
+@@ -161 +160,0 @@
+-        Adjoint adj;
+@@ -163,7 +162,2 @@
+-#if SPINFOLD_LANES
+-            if (p.reduced && p.code(j).code.backend() == spin::Backend::Avx512)
+-                h = adj.apply(sec->aux[j + 1]->f, d);
+-            else
+-#endif
+-                h = p.code(j).transpose(d.dense(2 * k));
+-            add(h, l);
++            h = p.code(j).transpose(d.dense(2 * k));
++            add(h, eq(left));
+@@ -185 +179 @@
+-                generator(c, p.info[j + 1], sec ? sec->aux[j + 1].get() : nullptr, d, point, g, move(adj));
++                generator(c, p.info[j + 1], sec ? sec->aux[j + 1].get() : nullptr, d, point, g);
+--- a/spinfold/src/structure.hpp
++++ b/spinfold/src/structure.hpp
+@@ -83,3 +82,0 @@
+-    // Retain the public plan used for the generator factors so the Turbo
+-    // transpose can also expose the two intermediate vectors to the prover.
+-    unique_ptr<spin::detail::rs8::Plan> turbo;
+@@ -88,2 +85 @@
+-        turbo = make_unique<spin::detail::rs8::Plan>(k, route, inner);
+-        auto &plan = *turbo;
++        spin::detail::rs8::Plan plan(k, route, inner);
+@@ -110,3 +105,0 @@
+-        // The adjoint reuses only the public outer map.
+-        plan.certified22Plan.reset();
+-        decltype(plan.adjoint){}.swap(plan.adjoint);
+@@ -130,3 +123,2 @@
+-    V Ht(V y) const {
+-        check(y.size() == 2 * k, "Ht width");
+-        const Pt x(y);
++    V Ht(Pt x) const {
++        check(x.size() == 2 * k, "Ht width");
+@@ -135,0 +128 @@
++        V y(x.begin(), x.end());
+@@ -160,3 +152,0 @@
+-                // Read the last input used by this step before overwriting
+-                // it. The suffix pass has already joined, and tiles are disjoint.
+-                auto change = tmatvec(p[i], At(x.subspan(i * 64, 64)));
+@@ -165,0 +156 @@
++                auto change = tmatvec(p[i], At(x.subspan(i * 64, 64)));

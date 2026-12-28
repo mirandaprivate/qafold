@@ -6,6 +6,14 @@
 //! query paths. It is exposed through this crate's [`crate::PolynomialCommitment`]
 //! interface.
 
+use super::basefold_hash::{
+    deterministic_table_point, hash_outputs, Transcript as BasefoldTranscript, QUASAR,
+};
+#[cfg(feature = "parallel")]
+use crate::linear_codes::quasar::inline;
+#[cfg(feature = "parallel")]
+mod rounds;
+
 use crate::{
     Error, LabeledCommitment, LabeledPolynomial, PCCommitment, PCCommitmentState, PCCommitterKey,
     PCUniversalParams, PCVerifierKey, PolynomialCommitment,
@@ -20,49 +28,8 @@ use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use ark_std::{
     borrow::Borrow, format, marker::PhantomData, rand::RngCore, string::String, vec::Vec,
 };
-use blake2::Blake2b;
-use digest::{
-    consts::{U32, U64},
-    Digest, FixedOutputReset,
-};
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
-
-#[derive(Clone, Debug, Default)]
-struct ZktoolsBlake2sTranscript {
-    state: Blake2b<U32>,
-}
-
-impl ZktoolsBlake2sTranscript {
-    fn absorb_field<F: PrimeField>(&mut self, field: &F) {
-        Digest::update(&mut self.state, zktools_field_repr(field));
-    }
-
-    fn absorb_fields<F: PrimeField>(&mut self, fields: &[F]) {
-        for field in fields {
-            self.absorb_field(field);
-        }
-    }
-
-    fn squeeze_challenge<F: PrimeField>(&mut self) -> F {
-        let hash = self.state.finalize_fixed_reset();
-        Digest::update(&mut self.state, hash.as_slice());
-        F::from_le_bytes_mod_order(hash.as_ref())
-    }
-
-    fn squeeze_challenges<F: PrimeField>(&mut self, count: usize) -> Vec<F> {
-        (0..count).map(|_| self.squeeze_challenge()).collect()
-    }
-}
-
-fn zktools_field_repr<F: PrimeField>(field: &F) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for limb in field.into_bigint().as_ref() {
-        bytes.extend_from_slice(&limb.to_le_bytes());
-    }
-    bytes.truncate((F::MODULUS_BIT_SIZE as usize + 7) / 8);
-    bytes
-}
 
 /// Public parameters for the Basefold adapter.
 #[derive(CanonicalSerialize, CanonicalDeserialize)]
@@ -501,13 +468,13 @@ where
         if commitment.len != (1usize << num_vars) {
             return Err(Error::InvalidNumberOfVariables);
         }
-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
         if commitment.codeword_len != (1usize << (num_vars + log_rate)) {
             return Err(Error::InvalidCommitment);
         }
         let num_verifier_queries = option_from_env("BASEFOLD_NUM_QUERIES").unwrap_or(1000);
         let basecode_rounds = option_from_env("BASEFOLD_BASECODE_ROUNDS")
-            .unwrap_or(1)
+            .unwrap_or(if QUASAR { 2 } else { 1 })
             .min(num_vars);
         let requested_rs_basecode =
             option_bool_from_env("BASEFOLD_RS_BASECODE").unwrap_or(true) && basecode_rounds > 0;
@@ -548,10 +515,10 @@ where
     where
         F: Send + Sync,
     {
-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
         let num_verifier_queries = option_from_env("BASEFOLD_NUM_QUERIES").unwrap_or(1000);
         let basecode_rounds = option_from_env("BASEFOLD_BASECODE_ROUNDS")
-            .unwrap_or(1)
+            .unwrap_or(if QUASAR { 2 } else { 1 })
             .min(num_vars);
         let requested_rs_basecode =
             option_bool_from_env("BASEFOLD_RS_BASECODE").unwrap_or(true) && basecode_rounds > 0;
@@ -689,10 +656,10 @@ where
         rng: &mut R,
     ) -> Result<Self::UniversalParams, Self::Error> {
         let num_vars = num_vars.ok_or(Error::InvalidNumberOfVariables)?;
-        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(2);
+        let log_rate = option_from_env("BASEFOLD_LOG_RATE").unwrap_or(if QUASAR { 1 } else { 2 });
         let num_verifier_queries = option_from_env("BASEFOLD_NUM_QUERIES").unwrap_or(1000);
         let basecode_rounds = option_from_env("BASEFOLD_BASECODE_ROUNDS")
-            .unwrap_or(1)
+            .unwrap_or(if QUASAR { 2 } else { 1 })
             .min(num_vars);
         let requested_rs_basecode =
             option_bool_from_env("BASEFOLD_RS_BASECODE").unwrap_or(true) && basecode_rounds > 0;
@@ -851,7 +818,7 @@ where
                 return Ok(false);
             }
 
-            let mut transcript = ZktoolsBlake2sTranscript::default();
+            let mut transcript = BasefoldTranscript::default();
             let mut fold_challenges = Vec::with_capacity(vk.num_rounds);
             for (_root, oracle) in opening
                 .round_roots
@@ -973,7 +940,7 @@ fn commit_evaluation_vec_impl<F, H>(
 >
 where
     F: PrimeField + Send + Sync,
-    H: CRHScheme,
+    H: CRHScheme + 'static,
     H::Parameters: Sync + CanonicalSerialize + CanonicalDeserialize,
     H::Output: AsRef<[u8]>
         + Clone
@@ -995,8 +962,11 @@ where
         });
     }
 
+    let mut clock = Probe::new("bf_commit");
     let (codeword, bh_evals) = encode_evaluation_vec_impl(ck, evaluations)?;
+    clock.lap("encode");
     let codeword_tree = merkelize::<F, H>(&ck.hash_param, &codeword)?;
+    clock.lap("merkle");
     let root = merkle_root(&codeword_tree)?;
     let commitment = BasefoldCommitment {
         root,
@@ -1026,8 +996,11 @@ where
     H::Parameters: Sync + CanonicalSerialize + CanonicalDeserialize,
 {
     check_num_vars(ck.num_vars, evaluations.len())?;
+    let mut clock = Probe::new("bf_encode");
     reverse_index_bits_in_place(&mut evaluations);
+    clock.lap("reverse");
     let (coeffs, bh_evals) = interpolate_over_boolean_hypercube_owned(evaluations);
+    clock.lap("interpolate");
     let codeword = if ck.rs_basecode {
         let message_size = 1usize << (ck.num_vars - ck.num_rounds);
         let basecode = encode_rs_basecode(&coeffs, 1usize << ck.log_rate, message_size);
@@ -1039,6 +1012,7 @@ where
     } else {
         evaluate_over_foldable_domain(ck.log_rate, coeffs, &ck.table)
     };
+    clock.lap("encode");
     Ok((codeword, bh_evals))
 }
 
@@ -1049,7 +1023,7 @@ fn commit_phase<F, H>(
 ) -> Result<BasefoldSingleProof<F, H>, Error>
 where
     F: PrimeField + Absorb + Send + Sync,
-    H: CRHScheme,
+    H: CRHScheme + 'static,
     H::Parameters: Sync,
     H::Output: AsRef<[u8]>
         + Clone
@@ -1074,7 +1048,7 @@ where
 
     let mut current_oracle = Vec::new();
     let mut current_tree: Option<Vec<Vec<H::Output>>> = None;
-    let mut transcript = ZktoolsBlake2sTranscript::default();
+    let mut transcript = BasefoldTranscript::default();
     for round in 0..pp.num_rounds {
         let root = if let Some(tree) = current_tree.take() {
             merkle_root(&tree)?
@@ -1172,7 +1146,7 @@ fn commit_phase_owned<F, H>(
 ) -> Result<BasefoldSingleProof<F, H>, Error>
 where
     F: PrimeField + Absorb + Send + Sync,
-    H: CRHScheme,
+    H: CRHScheme + 'static,
     H::Parameters: Sync + CanonicalSerialize + CanonicalDeserialize,
     H::Output: AsRef<[u8]>
         + Clone
@@ -1196,13 +1170,15 @@ where
     let mut sumcheck_oracles = Vec::with_capacity(pp.num_rounds + 1);
     let mut fold_challenges = Vec::with_capacity(pp.num_rounds);
 
+    let mut clock = Probe::new("bf_open");
     let mut eq = build_eq_x_r_vec(point);
     let eval = inner_product(&bh_evals, &eq);
 
     let mut sumcheck_oracle = sumcheck_first_round(&mut eq, &mut bh_evals);
     sumcheck_oracles.push(sumcheck_oracle.clone());
 
-    let mut transcript = ZktoolsBlake2sTranscript::default();
+    clock.lap("init");
+    let mut transcript = BasefoldTranscript::default();
     for _round in 0..pp.num_rounds {
         transcript.absorb_fields(&sumcheck_oracle);
         let challenge = transcript.squeeze_challenge();
@@ -1212,6 +1188,7 @@ where
     }
 
     transcript.absorb_fields(&sumcheck_oracle);
+    clock.lap("sumcheck");
     let query_challenges = transcript.squeeze_challenges::<F>(pp.num_verifier_queries);
     let mut query_indices = query_challenges
         .iter()
@@ -1235,6 +1212,7 @@ where
     );
     drop(codeword_tree);
 
+    clock.lap("initial_layer");
     let mut current_oracle = Vec::new();
     let mut current_root = initial_root.clone();
     for (round, challenge) in fold_challenges.iter().copied().enumerate() {
@@ -1259,6 +1237,7 @@ where
             &mut merkle_paths,
         );
     }
+    clock.lap("fold_layers");
     drop(query_indices);
 
     let final_oracle = if pp.num_rounds == 0 {
@@ -1361,23 +1340,6 @@ fn make_table<F: PrimeField + Send + Sync, R: RngCore>(
         .collect::<Vec<_>>();
 
     (table_w_weights, table)
-}
-
-fn deterministic_table_point<F: PrimeField>(level: usize, index: usize) -> F {
-    let mut attempt = 0u64;
-    loop {
-        let mut hasher = Blake2b::<U64>::new();
-        hasher.update(b"poly-commit-basefold-deterministic-table-v1");
-        hasher.update((level as u64).to_le_bytes());
-        hasher.update((index as u64).to_le_bytes());
-        hasher.update(attempt.to_le_bytes());
-        let digest = hasher.finalize();
-        let point = F::from_le_bytes_mod_order(digest.as_ref());
-        if !point.is_zero() {
-            return point;
-        }
-        attempt = attempt.wrapping_add(1);
-    }
 }
 
 fn deterministic_table_weight<F: PrimeField>(level: usize, index: usize) -> (F, F) {
@@ -1864,6 +1826,10 @@ fn eval_dense_coeffs<F: PrimeField>(coeffs: &[F], point: F) -> F {
 
 fn build_eq_x_r_vec<F: PrimeField + Send + Sync>(point: &[F]) -> Vec<F> {
     assert!(!point.is_empty(), "Basefold point must not be empty");
+    #[cfg(feature = "parallel")]
+    if QUASAR && point.len() >= 15 {
+        return rounds::eq_table(point);
+    }
     let mut evals = Vec::new();
     build_eq_x_r_helper(point, &mut evals);
     evals
@@ -1896,6 +1862,14 @@ fn build_eq_x_r_helper<F: PrimeField + Send + Sync>(point: &[F], evals: &mut Vec
 }
 
 fn inner_product<F: PrimeField>(left: &[F], right: &[F]) -> F {
+    #[cfg(feature = "parallel")]
+    if QUASAR && left.len() >= 32768 {
+        return left
+            .par_iter()
+            .zip(right.par_iter())
+            .map(|(&x, y)| x * y)
+            .sum();
+    }
     left.iter()
         .zip(right)
         .map(|(left, right)| *left * right)
@@ -1921,6 +1895,14 @@ fn sumcheck_challenge_round<F: PrimeField>(
 }
 
 fn one_level_interp_hc<F: PrimeField>(evals: &mut [F]) {
+    #[cfg(feature = "parallel")]
+    if QUASAR && evals.len() >= 32768 {
+        evals
+            .par_chunks_exact_mut(2)
+            .with_min_len(512)
+            .for_each(|v| v[1] -= v[0]);
+        return;
+    }
     for chunk in evals.chunks_mut(2) {
         if chunk.len() == 2 {
             chunk[1] -= chunk[0];
@@ -1937,6 +1919,14 @@ fn one_level_reverse_interp_hc<F: PrimeField>(evals: &mut [F]) {
 }
 
 fn one_level_eval_hc<F: PrimeField>(evals: &mut Vec<F>, challenge: F) {
+    #[cfg(feature = "parallel")]
+    if QUASAR && evals.len() >= 32768 {
+        *evals = evals
+            .par_chunks_exact(2)
+            .map(|v| v[0] + challenge * v[1])
+            .collect();
+        return;
+    }
     let half = evals.len() >> 1;
     for i in 0..half {
         evals[i] = evals[2 * i] + challenge * evals[2 * i + 1];
@@ -1945,6 +1935,10 @@ fn one_level_eval_hc<F: PrimeField>(evals: &mut Vec<F>, challenge: F) {
 }
 
 fn sumcheck_oracle<F: PrimeField>(evals: &[F], eq: &[F]) -> Vec<F> {
+    #[cfg(feature = "parallel")]
+    if QUASAR && evals.len() >= 32768 {
+        return rounds::oracle(evals, eq);
+    }
     if evals.len() == 1 {
         return vec![evals[0], evals[0], evals[0]];
     }
@@ -1979,6 +1973,10 @@ fn basefold_one_round<F: PrimeField>(
     values: &[F],
     challenge: F,
 ) -> Vec<F> {
+    #[cfg(feature = "parallel")]
+    if QUASAR && values.len() >= 32768 {
+        return rounds::fold(table, values, challenge);
+    }
     let half = values.len() >> 1;
     assert_eq!(table.len(), half);
     let mut output = vec![F::zero(); half];
@@ -1991,6 +1989,11 @@ fn basefold_one_round_in_place<F: PrimeField>(
     values: &mut Vec<F>,
     challenge: F,
 ) {
+    #[cfg(feature = "parallel")]
+    if QUASAR && values.len() >= 32768 {
+        *values = rounds::fold(table, values, challenge);
+        return;
+    }
     let half = values.len() >> 1;
     assert_eq!(table.len(), half);
     match table {
@@ -2205,11 +2208,17 @@ fn field_to_index<F: PrimeField>(challenge: &F, modulus: usize) -> usize {
 fn merkelize<F, H>(hash_param: &H::Parameters, values: &[F]) -> Result<Vec<Vec<H::Output>>, Error>
 where
     F: PrimeField + Send + Sync,
-    H: CRHScheme,
+    H: CRHScheme + 'static,
     H::Parameters: Sync,
     H::Output: AsRef<[u8]> + Clone + Default + From<Vec<u8>> + Send + Sync,
     Vec<F>: Borrow<H::Input>,
 {
+    #[cfg(feature = "parallel")]
+    if QUASAR {
+        if let Some(tree) = inline::try_tree::<F, H>(values) {
+            return Ok(tree);
+        }
+    }
     let log_v = log2_strict(values.len());
     let mut tree = Vec::with_capacity(log_v);
     #[cfg(feature = "parallel")]
@@ -2249,19 +2258,6 @@ where
     }
 
     Ok(tree)
-}
-
-fn hash_outputs<H>(left: &H::Output, right: &H::Output) -> H::Output
-where
-    H: CRHScheme,
-    H::Output: AsRef<[u8]> + From<Vec<u8>>,
-{
-    use blake2::{Blake2s256, Digest};
-
-    let mut hasher = Blake2s256::new();
-    hasher.update(left.as_ref());
-    hasher.update(right.as_ref());
-    H::Output::from(hasher.finalize().to_vec())
 }
 
 fn merkle_root<T: Clone>(tree: &[Vec<T>]) -> Result<T, Error> {
@@ -2341,4 +2337,41 @@ where
         current = hash_outputs::<H>(left, right);
     }
     &current == root
+}
+
+#[cfg(feature = "std")]
+struct Probe {
+    section: &'static str,
+    mark: Option<std::time::Instant>,
+}
+#[cfg(feature = "std")]
+impl Probe {
+    fn new(section: &'static str) -> Self {
+        Self {
+            section,
+            mark: (QUASAR && std::env::var("QUASAR_TIMING").as_deref() == Ok("1"))
+                .then(std::time::Instant::now),
+        }
+    }
+    fn lap(&mut self, stage: &'static str) {
+        if let Some(t) = self.mark {
+            eprintln!(
+                "[quasar] section={} stage={} seconds={:.9}",
+                self.section,
+                stage,
+                t.elapsed().as_secs_f64()
+            );
+            self.mark = Some(std::time::Instant::now());
+        }
+    }
+}
+
+#[cfg(not(feature = "std"))]
+struct Probe;
+#[cfg(not(feature = "std"))]
+impl Probe {
+    fn new(_: &'static str) -> Self {
+        Self
+    }
+    fn lap(&mut self, _: &'static str) {}
 }

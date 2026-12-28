@@ -1,0 +1,16 @@
+--- a/brakefold/src/qafold/encoding/tiles.rs
++++ b/brakefold/src/qafold/encoding/tiles.rs
+@@ -181,13 +180,0 @@
+-
+-/// Middle and high factors. Leave the last 512-row transform to the caller,
+-/// which needs to hash all four panels in the original column order.
+-pub(super) fn quasar_middle(values: &mut [F], scales: &[F]) {
+-    let rows = scales.len();
+-    let high = 1 << ((rows / LOW).ilog2().div_ceil(2));
+-    let mid = rows / LOW / high;
+-    assert!(mid > 0 && mid <= CAP && high <= CAP);
+-    assert_eq!(values.len(), high * mid * LOW * COLS);
+-    middle(values, mid);
+-    high_pair(values, scales, high, true);
+-    middle(values, mid);
+-}
